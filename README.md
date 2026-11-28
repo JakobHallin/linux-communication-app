@@ -11,13 +11,21 @@ Video viewing currently uses a separate receiver piped to `ffplay`.
 | --- | --- |
 | Text chat | Multi-client chat using `io_uring`, framed messages, input validation, and bounded outgoing queues; automated socket tests |
 | Docker server | Five-client text scenario documented as verified; native clients connect to the container |
-| Voice | Optional ALSA/Opus capture and playback, mute, and synthetic automated tests; local live checks documented, 3–5 client LAN acceptance pending |
+| Voice | Optional ALSA/Opus capture and playback, mute, and synthetic automated tests; local live checks documented, physical LAN verification optional, unverified |
 | Webcam | V4L2/MJPEG sender and separate receiver; automated protocol/transport tests and documented local live checks |
 | Screen sharing | Optional Wayland Portal/PipeWire capture and MJPEG encoding; synthetic tests and desktop capture checks documented in [Phase 7](docs/phases/PHASE_07.md) |
 | Rooms and persistence | Planned; clients currently share one session |
 
 The phase documents describe development history and acceptance results.
 Those records do not replace running the tests on your current checkout.
+
+The immediate voice milestone is the [single-computer acceptance checklist](docs/TEST_PLAN.md#phase-5-real-client-acceptance):
+three native client processes, one microphone sender, one listener, and one
+silent participant. Earlier local checks are documented; the consolidated
+checklist is still pending. Normal automated tests use localhost sockets. A small separate-IP virtual-network
+scenario is planned in the testing plan, with synthetic audio and no container
+audio devices. Physical LAN testing is optional and is not a prerequisite for
+starting rooms. The manual hardware check needs only native clients.
 
 ## Architecture at a glance
 
@@ -57,6 +65,8 @@ directories and executables are local artifacts and should not be copied to
 another machine. No VS Code installation or editor settings are required.
 The automated-test workflow is defined in [CMakePresets.json](CMakePresets.json)
 and requires CMake 3.25 or newer; see [Tests](tests/README.md).
+The optional VS Code build and verification tasks use this same preset rather
+than invoking the compiler separately.
 
 This application currently targets Linux: the server requires a kernel and
 execution environment permitting `io_uring`. Voice, webcam, and screen capture
@@ -136,25 +146,30 @@ cmake -S . -B build-voice -DENABLE_LIVE_AUDIO_CLIENT=ON -DBUILD_TESTING=OFF
 cmake --build build-voice --target communication_server communication_client
 ```
 
-Start the server in one terminal and two voice clients in two additional
-terminals. Each client registers its UDP port over TCP, captures microphone
-audio, and plays audio received from the other clients:
+For the single-computer check, start the server and these three clients in
+separate terminals. Alice captures, Bob listens, and Carol registers without
+opening audio devices. Use headphones and follow the
+[acceptance checklist](docs/TEST_PLAN.md#phase-5-real-client-acceptance)
+for text, mute, role reversal, and reconnect checks:
 
 ```bash
 ./build-voice/communication_server
-./build-voice/communication_client 127.0.0.1 8080 Alice --voice
-./build-voice/communication_client 127.0.0.1 8080 Bob --voice
+./build-voice/communication_client 127.0.0.1 8080 Alice --voice default none
+./build-voice/communication_client 127.0.0.1 8080 Bob --voice none default
+./build-voice/communication_client 127.0.0.1 8080 Carol --voice none none
 ```
 
-For the integrated analog microphone/speaker on many laptops, the explicit
-device form is often more reliable than `default`:
+If `default` fails, select an explicit capture device for Alice and playback
+device for Bob, using the appropriate card/device numbers for your machine:
 
 ```bash
-./build-voice/communication_client 127.0.0.1 8080 Alice --voice plughw:0,0 plughw:0,0
+./build-voice/communication_client 127.0.0.1 8080 Alice --voice plughw:0,0 none
+./build-voice/communication_client 127.0.0.1 8080 Bob --voice none plughw:0,0
 ```
 
-When running two voice clients on the same computer, `plughw` is exclusive.
-Use ALSA's shared capture/playback plugins instead:
+For optional experiments with multiple capturing or playing clients on one
+computer, direct ALSA devices may be exclusive. Shared ALSA plugins can help
+where supported; they are not needed for the checklist's single sender/listener:
 
 ```bash
 ./build-voice/communication_client 127.0.0.1 8080 Alice --voice plug:dsnoop:0 plug:dmix:0
@@ -170,7 +185,7 @@ Pass `none` as the capture device to run a listener-only voice client. It does
 not open or transmit microphone audio, but it still plays received audio.
 Pass `none` as the playback device as well to run a completely silent client.
 
-For the final LAN check, run the server on one machine, note its LAN address
+For a future physical LAN check, run the server on one machine, note its LAN address
 and the UDP relay port printed at startup, then allow TCP `8080` and that UDP
 port through its firewall. Run each client against the server's LAN address:
 
@@ -191,8 +206,9 @@ client plays back, it uses the normal desktop `default` ALSA devices.
 
 Use headphones. To swap Alice and Bob, set both `ACTIVE_CLIENT=Bob` and
 `LISTENER_CLIENT=Alice`; Carol remains the silent client. Press `Ctrl-C` to
-cleanly stop all processes. This local demonstration does not complete the
-pending multi-machine LAN voice acceptance.
+cleanly stop all processes. The script is a quick listening check; its background
+clients do not expose interactive text or mute controls. It does not replace the
+manual acceptance checklist or the planned separate-IP virtual-network scenario.
 
 ## Webcam and screen sharing
 
@@ -244,7 +260,7 @@ or planned for later.
 | [Phase 2 — `io_uring` server](docs/phases/PHASE_02.md) | Asynchronous TCP I/O and operation lifetimes | Implemented |
 | [Phase 3 — Text chat](docs/phases/PHASE_03.md) | Framing, validation, message delivery, and ordering | Implemented |
 | [Phase 4 — LAN text chat](docs/phases/PHASE_04.md) | Docker server and five-client checks | Implemented; acceptance documented |
-| [Phase 5 — Group voice](docs/phases/PHASE_05.md) | ALSA/Opus audio, mute, and UDP relay | Implemented; 3–5 client LAN acceptance pending |
+| [Phase 5 — Group voice](docs/phases/PHASE_05.md) | ALSA/Opus audio, mute, and UDP relay | Implemented; physical LAN verification optional, unverified |
 | [Phase 6 — Webcam video](docs/phases/PHASE_06.md) | V4L2/MJPEG capture, relay, and separate viewer | Implemented; local live checks documented |
 | [Phase 7 — Screen sharing](docs/phases/PHASE_07.md) | Wayland Portal/PipeWire capture and screen streaming | Implemented; desktop capture checks documented |
 | [Phase 8 — Multiple rooms](docs/phases/PHASE_08.md) | Room membership and communication isolation | Planned |
@@ -256,7 +272,7 @@ or planned for later.
 - [x] Phase 2 — Replace blocking server I/O with `io_uring`
 - [x] Phase 3 — Two-client text chat with framing, validation, ordering, and cleanup
 - [x] Phase 4 — Dockerized LAN text chat with five native clients
-- [ ] Phase 5 — Group voice (local two-client ALSA/Opus demo verified with mute; 3–5 client LAN acceptance pending)
+- [ ] Phase 5 — Group voice (earlier local two-client demo verified; consolidated local checklist pending; separate-IP scenario planned; physical LAN optional and unverified)
 - [x] Phase 6 — Webcam video (V4L2/MJPEG capture, authorized UDP relay, live viewer, and voice/text coexistence verified locally with headphones)
 - [x] Phase 7 — Wayland screen sharing (implemented; synthetic tests and desktop capture results documented in the phase guide)
 - [ ] Phase 8 — Multiple rooms

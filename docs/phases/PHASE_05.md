@@ -6,9 +6,21 @@
 
 ## Goal
 
-Three to five LAN users can speak and listen simultaneously in the shared chat group with usable real-time voice quality.
+Support group voice in the shared chat session. Verify it on one computer with
+automated localhost tests, a planned separate-IP synthetic scenario, and native
+microphone/headphone checks. Three-to-five-user physical LAN testing is optional.
 
 **In scope:** capture/playback, codec, UDP-based transport, sender-to-session association, server forwarding, multiple streams, mute, jitter and packet-loss handling. **Out of scope:** webcam video, screen sharing, internet NAT traversal unless LAN tests demonstrate a need.
+
+### Current acceptance scope
+
+The immediate milestone is the [single-computer voice checklist](../TEST_PLAN.md#phase-5-real-client-acceptance).
+It uses three native client processes and real audio hardware. Earlier local
+two-client checks are documented; the consolidated checklist is pending.
+Automated localhost tests remain the default. A small separate-IP virtual-network
+scenario with synthetic audio is planned in the testing plan. Physical LAN
+acceptance is optional and unverified, and does not block starting rooms.
+The physical LAN runbook below describes additional optional verification.
 
 ## Target media flow
 
@@ -22,7 +34,7 @@ flowchart LR
     D --> O[Speakers]
 ```
 
-*Media transport and codec choices are intentionally deferred to this phase.*
+The implemented transport is UDP with Opus audio and ALSA device access.
 
 ## Build in this order (Red → Green → Refactor)
 
@@ -34,12 +46,12 @@ flowchart LR
 | 5.4 | Forward packets to group participants | Fake recipient set excludes sender/nonmembers |
 | 5.5 | Receive/play multiple independent audio streams | Deterministic fake-source tests |
 | 5.6 | Implement mute and basic jitter/loss tolerance | Mute, reorder, loss, and stream stop tests |
-| 5.7 | Verify real voice end to end | Three-to-five-person LAN listening/latency check |
+| 5.7 | Verify voice end to end on one computer | Localhost regression, planned separate-IP synthetic scenario, and manual audio checklist; physical LAN optional |
 
 The tests through 5.6 are protocol and media-component tests. They may use
-synthetic audio or test sockets. Phase 5.7 additionally requires a real
-`audio_client` executable; the phase cannot be marked complete while only the
-loopback demo and test harnesses exist.
+synthetic audio or test sockets. The local acceptance milestone additionally
+uses the real `communication_client` executable with voice enabled, following
+the linked checklist. Loopback and test harnesses alone do not establish it.
 
 ## Initial media contract
 
@@ -48,7 +60,7 @@ with a 20 ms audio duration and a 32 kbps target bitrate. The server forwards
 encoded frames and does not mix them. Media uses UDP because occasional packet loss is preferable to
 blocking later audio behind an old packet.
 
-Each packet will use a small versioned header containing:
+Each packet uses a small versioned header containing:
 
 - protocol magic and version;
 - session identifier;
@@ -104,9 +116,9 @@ different session.
 Phase 5.5 now has a deterministic client-side mixer test in
 `tests/unit/phase5_multi_stream_mixer_test.cpp`. It accepts independent decoded
 frames by sender, mixes active streams without clipping, removes stopped
-streams, and outputs silence when no streams remain. Real speaker playback is
-still provided by the manual ALSA loopback; the next network step is connecting
-received UDP frames to this mixer.
+streams, and outputs silence when no streams remain. The optional unified
+voice client connects received UDP frames to decoding, mixing, and ALSA playback.
+The loopback executable remains an optional device troubleshooting tool.
 
 Phase 5.6 now has `AudioJitterBuffer` and mute coverage in
 `tests/unit/phase5_audio_resilience_test.cpp`. Out-of-order frames are emitted
@@ -116,18 +128,18 @@ frames are rejected, and muted senders are excluded from the mix.
 The automated Phase 5.7 precursor is
 `tests/integration/phase5_voice_e2e_test.cpp`. It sends a real Opus-encoded
 frame through localhost UDP, authorizes and forwards it, decodes it at the
-receiver, and submits it to the mixer. The final acceptance check still needs
-two or more real clients with microphones and speakers on the LAN.
+receiver, and submits it to the mixer. Manual local acceptance and future
+physical LAN acceptance are recorded separately.
 
 Client implementation now starts with
 `client/include/audio_client_session.h` and
 `tests/unit/phase5_audio_client_session_test.cpp`. The session owns the media
 identity, sequence numbers, and mute decision before packets are sent. The
-The optional `communication_client` voice build now connects this session to
+optional `communication_client` voice build now connects this session to
 ALSA capture, Opus encoding, the UDP transport, decoding, per-sender jitter
 buffers, mixing, and ALSA playback while retaining the TCP text/control
-channel from Phase 4. The normal client build remains text-only for CI and
-machines without audio development packages.
+channel from Phase 4. Voice remains disabled in the default client build for CI
+and machines without audio development packages.
 
 The first registration contract is now tested by
 `tests/unit/phase5_voice_registration_test.cpp` and
@@ -135,25 +147,25 @@ The first registration contract is now tested by
 the client sends `VOICE_PORT <port>` over TCP and receives
 `VOICE_READY <session> <sender> <media-port>` after the normal text handshake.
 The server now associates the registered endpoint with the live UDP relay and
-forwards a real authorized datagram to another registered client. The remaining
-Phase 5 work is manual two-to-five-client LAN validation and clean handling of
-device/network failure during a live session.
+forwards a real authorized datagram to another registered client. Remaining
+local verification follows the canonical checklist; multi-machine LAN and
+broader device/network failure acceptance remain deferred.
 
 The local two-client hardware check is now successful when using shared ALSA
 devices and headphones. Microphone capture, Opus transport, playback, and the
-`/mute` control have been manually verified. The remaining acceptance check is
-three to five clients across the LAN, including disconnect and recovery.
+`/mute` control have been manually verified in earlier checks. This historical
+result does not complete the consolidated checklist on the current checkout.
 
-The same multi-client behavior can be accepted locally with
+An optional quick listening check is available with
 `tests/scripts/phase5_local_voice_demo.sh`. It starts three real application
-clients on one host, uses shared ALSA devices, leaves one client microphone-only,
+clients on one host, uses the desktop default ALSA devices, leaves one client microphone-only,
 runs one client as playback-only, and runs one client as fully muted with both
 microphone and playback disabled. This validates local participant registration,
-UDP forwarding, playback, text compatibility, and cleanup. The normal `/mute`
-behavior remains available for testing microphone control on a regular voice
-client.
+UDP forwarding and playback. Its background clients do not expose interactive
+text or mute controls; use the linked acceptance checklist to verify those
+behaviors and reconnect handling.
 
-### LAN acceptance runbook
+### Optional physical LAN acceptance runbook
 
 1. Build the voice-enabled targets on the server and each client machine.
 2. On the server machine, run `./build-voice/communication_server`. Record the
@@ -192,7 +204,7 @@ run.
 
 For the initial server, forward encoded streams rather than mixing audio on the server unless measurements show that mixing is necessary.
 
-## Completion criteria — initial MVP
+## Optional physical LAN acceptance criteria
 
 - Three to five real application clients can speak and hear other participants simultaneously.
 - The application client captures, sends, receives, decodes, mixes, and plays voice.

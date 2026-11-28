@@ -18,6 +18,54 @@ Tests should target real behavior. For example, verify message delivery over
 real sockets; don't substitute a mock-based process harness for that. Deferred
 features are not treated as tested or complete.
 
+## Verification on one computer
+
+Normal development and acceptance do not require multiple physical computers.
+Use these layers, recording the results separately:
+
+| Layer | Setup | Evidence |
+| --- | --- | --- |
+| Automated regression | CTest with local TCP/UDP sockets and synthetic media | Protocols, codecs, forwarding, ordering, and cleanup |
+| Virtual-network integration | One server and three clients in separate containers or network namespaces on one private bridge | Communication across distinct IP addresses and network stacks |
+| Manual audio | Native clients with the laptop microphone and headphones | Actual capture, audible playback, and mute |
+| Optional physical LAN | Separate computers over Ethernet or Wi-Fi | Additional device, firewall, and physical network compatibility |
+
+Localhost tests use real sockets and packets. A virtual network adds separate
+interfaces and routing on the same machine; it does not require virtual machines
+or passing audio devices into containers. Neither setup establishes physical
+Wi-Fi behavior. Physical LAN testing is optional and does not block development.
+
+### Small virtual-network scenario — planned
+
+Keep this outside the default CTest run because it requires container or network
+namespace support. Reuse the existing server and protocol/codec components;
+do not build a second application or a graphical test dashboard.
+
+Use one private bridge, one server, and three client processes with distinct
+IPv4 addresses. Clients must connect to the server's bridge IP, not loopback.
+Use dynamically advertised UDP media ports directly on the bridge; do not assume
+the existing Docker TCP port mapping also exposes media. The server needs the
+existing `io_uring` container permissions described in [Phase 4](phases/PHASE_04.md).
+
+- [ ] Each client completes the real TCP name handshake and voice registration.
+- [ ] Text from one client reaches the other two while media is active.
+- [ ] Two clients generate distinguishable synthetic Opus streams; receivers
+      verify sender identities, sequence numbers, decoded audio, and mixing.
+- [ ] Each sender receives the other stream, and the third client receives both.
+- [ ] Disconnect one sender; remaining text/media continues, and its registration
+      is revoked. Reconnect it and verify delivery resumes with its new identity.
+- [ ] Shut down the scenario and remove its processes and private network.
+
+Bound waits and report failures with the client role and scenario step. A single
+launcher should own setup and cleanup. Record the source commit, topology/IPs,
+runtime environment, and results. Synthetic test peers prove the exercised
+protocol path; they do not prove microphone capture or audible playback.
+
+This scenario is planned, not implemented or verified. Existing localhost and
+Docker text tests remain useful; they do not establish the separate-IP voice
+scenario above. Delay/loss injection is optional later work if a concrete
+reliability question requires it.
+
 ## Initial checks
 
 Apply Red → Green → Refactor independently to behaviors in order:
@@ -45,9 +93,9 @@ test infrastructure is not a meaningful failing behavior test.
 - **Phase 3:** real-socket two-client message delivery, framing, order, and
   disconnect handling.
 - **Phase 4:** Docker startup and real five-client text delivery.
-- **Phase 5:** synthetic audio forwarding and stream lifecycle, followed by a
-  manual local-device check and a LAN voice check using real application
-  clients.
+- **Phase 5:** automated localhost audio/transport checks, the planned
+  separate-IP virtual-network scenario, and a manual local-device check.
+  Physical LAN verification is optional.
 - **Phases 6–7:** synthetic video/screen frames and stream lifecycle, followed
   by checks on supported cameras and Linux desktop environments.
 - **Phase 8:** room membership and cross-room text/media isolation.
@@ -62,7 +110,9 @@ assertions when an earlier protocol is deliberately replaced.
 
 The normal CTest suite deliberately uses synthetic samples. That makes codec
 and packet behavior repeatable, but it cannot prove that a real microphone and
-speaker work. The hardware check is therefore a separate manual executable.
+speaker work. Use the real-client checklist below for hardware acceptance.
+The separate loopback executable described here is optional troubleshooting,
+not an additional required acceptance step.
 
 Install the ALSA development package once:
 
@@ -99,11 +149,48 @@ CTest because CI machines commonly have no sound hardware.
 
 ## Phase 5 real-client acceptance
 
-The Phase 5 UDP and voice tests use test sockets to verify the protocol and
-transport. They do not count as real clients. Before Phase 5 is complete,
-build and run the unified application client on at least two machines or two
-local client processes, each with a microphone and speaker/headphones. Verify
-that text messages still work over TCP while voice is active over UDP, that
-one client can speak and the other can hear, that both directions work, that
-mute stops transmission, and that disconnecting one client does not stop the
-other client or crash the server.
+This is the canonical local voice checklist. Use one Linux computer, headphones,
+one voice-enabled server, and three real client processes in separate terminals.
+Build using the [README voice instructions](../README.md#run-the-live-voice-client).
+The automated suite must pass first. Synthetic tests do not establish hardware quality.
+
+Start `./build-voice/communication_server` in one terminal, then run these
+clients in three separate terminals:
+
+```bash
+./build-voice/communication_client 127.0.0.1 8080 Alice --voice default none
+./build-voice/communication_client 127.0.0.1 8080 Bob --voice none default
+./build-voice/communication_client 127.0.0.1 8080 Carol --voice none none
+```
+
+Alice captures the microphone, Bob plays received audio, and Carol exercises
+an additional registered connection without opening audio hardware. Only one
+process captures and one plays, avoiding competing hardware access. Use headphones
+to prevent feedback. No containers or virtual machines are needed.
+
+- [ ] All three clients connect and register voice successfully.
+- [ ] Speaking into Alice's microphone is audible through Bob without persistent distortion.
+- [ ] Text from each terminal reaches the other clients while voice continues.
+- [ ] Alice's `/mute` stops transmission; a second `/mute` resumes it.
+- [ ] Quit Bob, then reconnect him with the same command; audio resumes and the server stays up.
+- [ ] Quit Alice and Bob, then restart Alice as `--voice none default` and Bob as
+      `--voice default none`; speech now travels from Bob to Alice.
+- [ ] Quit all clients and stop the server; no application processes remain.
+
+Record the date, source commit, Linux/audio environment, selected devices,
+each checklist result, and any distortion, delay, or failure. Leave unchecked
+items pending; instructions alone are not verification.
+
+The existing [local demo script](../tests/scripts/phase5_local_voice_demo.sh)
+is an optional quick listening check. Its background clients do not expose
+interactive text/mute controls, so it does not replace this checklist.
+
+| Evidence | Current recorded status |
+| --- | --- |
+| Local voice | Earlier two-client capture/playback/mute checks documented; this consolidated three-client checklist has not been recorded as completed |
+| Virtual-network voice | Planned; separate-IP synthetic voice scenario not implemented or verified |
+| Physical LAN voice | Optional and unverified |
+
+This local milestone permits moving on to rooms while keeping physical LAN
+verification explicit. It does not establish simultaneous multi-microphone
+mixing on real devices, Wi-Fi behavior, or compatibility with other computers.

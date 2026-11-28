@@ -35,7 +35,7 @@ connection and delivery acceptance tests.
 | 2 — `io_uring` server | Move server network I/O to Linux `io_uring`; retain connection behavior | Complete |
 | 3 — Text chat | Two clients exchange messages through the server | Complete |
 | 4 — LAN text chat | Dockerized server and five native clients exchange text | Complete |
-| 5 — Group voice | Build real voice clients and let three to five LAN users speak and listen together | In progress |
+| 5 — Group voice | Verify group voice on one computer using localhost tests, separate-IP synthetic traffic, and native audio | Implemented; consolidated local checklist pending; virtual-network scenario planned |
 | 6 — Webcam video | Share webcam streams alongside voice and text | Complete |
 | 7 — Screen sharing | Share a desktop or supported application window | Complete |
 | 8 — Multiple rooms | Isolate text and media among independently managed rooms | Planned |
@@ -52,8 +52,12 @@ authorization, forwarding, mixing, jitter handling, and Opus processing. Those
 tests use synthetic frames or test sockets; they are not a substitute for the
 real hardware check.
 
-Phase 5 now has an opt-in real unified client implementation, but the phase
-cannot be marked complete until the live LAN acceptance check is performed.
+Phase 5 now has an opt-in real unified client implementation. The immediate
+milestone is local voice acceptance using the single checklist in
+[the testing plan](TEST_PLAN.md#phase-5-real-client-acceptance).
+Automated localhost tests, a planned separate-IP virtual-network check, and
+manual audio checks provide distinct evidence. Physical LAN testing is optional
+and is not required to begin rooms.
 The client retains the existing LAN text connection and adds a separate UDP
 voice path. Each client must be able to:
 
@@ -67,6 +71,6 @@ voice path. Each client must be able to:
 8. decode, reorder, mix, and play received audio; and
 9. shut down both channels cleanly, including mute and disconnect behavior.
 
-The final Phase 5 acceptance check requires at least two real clients with
-microphones and speakers on the same LAN. The automated localhost voice test
-is a prerequisite, but it does not replace this real-client test.
+Use native local client processes for manual audio acceptance. The planned
+virtual-network scenario uses synthetic audio across separate IPs without
+container audio access. Record each verification layer separately.

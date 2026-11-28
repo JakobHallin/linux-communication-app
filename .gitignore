@@ -17,6 +17,7 @@ compile_commands.json
 
 
 # Editor / OS
-.vscode/
+.vscode/*
+!.vscode/tasks.json
 .idea/
 .DS_Store

@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "CMake: configure automated tests",
+      "type": "process",
+      "command": "cmake",
+      "args": ["--preset", "automated-tests"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "CMake: build automated tests",
+      "type": "process",
+      "command": "cmake",
+      "args": ["--build", "--preset", "automated-tests"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": "CMake: configure automated tests",
+      "problemMatcher": ["$gcc"],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "CMake: verify automated tests",
+      "type": "process",
+      "command": "ctest",
+      "args": ["--preset", "automated-tests"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": "CMake: build automated tests",
+      "problemMatcher": [],
+      "group": "test"
+    }
+  ]
+}

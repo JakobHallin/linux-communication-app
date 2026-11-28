@@ -43,6 +43,14 @@ must permit `io_uring` and local TCP/UDP sockets for integration tests.
 This preset disables hardware-dependent features and container tests. Manual
 audio, camera, screen-capture, and container acceptance checks remain separate.
 
+For routine automated verification, use this preset as the shared configuration.
+The optional VS Code tasks configure, build, and test the same preset in order.
+For voice hardware acceptance, use the single
+[local voice checklist](../docs/TEST_PLAN.md#phase-5-real-client-acceptance);
+the testing plan also scopes a separate-IP virtual-network scenario using
+synthetic audio (planned, not yet implemented). Physical LAN checks are optional
+and recorded separately.
+
 The preset uses `build-tests/`, while the root README's explicit build steps
 use `build/`. Both are supported; run tests against the same directory that you
 just configured and built. Do not use results from an older build directory
