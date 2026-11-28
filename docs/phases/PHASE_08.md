@@ -222,3 +222,25 @@ On 2026-11-28, configuration and the full default build succeeded, all 39 defaul
 CTest tests passed, and the additional C++ voice-switch executable passed against
 the voice/Wayland-enabled client. Its first sandbox run could not create a TCP
 listener; the successful run used execution outside the sandbox.
+
+### Five-client acceptance — 8.6
+
+The five-client C++ harness keeps two rooms active, verifies text/audio/webcam
+and fragmented screen-sized delivery from every sender, then repeats after a
+switch and reconnect. Shared media socket helpers are reused from the existing
+isolation test. It drains each publication before sending the next: this verifies
+membership isolation, not UDP burst capacity. The first burst-oriented version
+lost large datagrams with the default receive buffer; that harness was corrected
+without changing production routing. All 40 default tests passed on 2026-11-28.
+
+The `room-acceptance` Docker target builds the automated executables and runs this
+same scenario with five client connections and the server in one container. It
+uses no published ports and does not verify separate-machine networking:
+
+```bash
+docker build --target room-acceptance -t communication-room-acceptance .
+docker run --rm --network none --security-opt seccomp=./docker/seccomp-io-uring.json communication-room-acceptance
+```
+
+The image build initially failed because `.dockerignore` excluded automated test
+sources; the context now includes them. Container execution is pending.
