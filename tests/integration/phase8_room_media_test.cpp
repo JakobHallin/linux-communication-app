@@ -168,13 +168,34 @@ int main() {
         alice.join(2, "gaming");
         test::require(alice.control.joinRoom(999), "Invalid switch");
         alice.expect("ROOM_ERROR NOT_FOUND");
-        test::require(alice.control.joinRoom(1), "Active media switch");
-        alice.expect("ROOM_ERROR MEDIA_ACTIVE");
+        // Switching revokes both registrations before acknowledgement. The client
+        // explicitly registers fresh endpoints/identity in the destination.
+        const auto previousAudio = alice.audioPacket();
+        const auto previousVideo = alice.frame(true);
+        alice.join(1, "general");
+        alice.sendAudio(previousAudio);
+        alice.sendVideo(previousVideo);
+        bob.quiet("Switch revokes old-room sending");
+        bob.sendAudio(bob.audioPacket());
+        bob.sendVideo(bob.frame());
+        alice.quiet("Switch revokes old-room receiving");
+        alice.registerMedia(1);
+        alice.sendAudio(previousAudio);
+        alice.sendVideo(previousVideo);
+        bob.quiet("Re-registration must not restore old-room access");
+        delivered(alice, carol);
+        // Dave receives the same general-room traffic.
+        dave.audio.receive();
+        dave.video.receive();
         test::require(alice.control.leaveRoom(), "Active media leave");
-        alice.expect("ROOM_ERROR MEDIA_ACTIVE");
+        alice.expect("ROOM_LEFT");
+        alice.sendAudio(alice.audioPacket());
+        alice.sendVideo(alice.frame());
+        carol.quiet("Leave revokes audio and video");
+        dave.quiet("Leave revokes audio and video");
+        alice.join(2, "gaming");
+        alice.registerMedia(2);
         delivered(alice, bob);
-        carol.quiet("Rejected switches preserve media isolation");
-        dave.quiet("Rejected switches preserve media isolation");
 
         // Disconnect revokes both sending and receiving while UDP sockets remain open.
         alice.control.close();

@@ -12,6 +12,8 @@
 #include <chrono>
 #include <iostream>
 #include <memory>
+#include <mutex>
+#include <sstream>
 #include <string>
 #include <thread>
 
@@ -195,11 +197,38 @@ int main(int argc, char** argv) {
         return 1;
     }
 #endif
+    std::mutex mediaMutex;
+    auto currentRoom = initialRoom.value_or(1);
+    const auto pauseMedia = [&] {
+#ifdef ENABLE_LIVE_AUDIO_CLIENT
+        if (voice) voice->stop();
+#endif
+        if (video) video->stop();
+#ifdef ENABLE_WAYLAND_SCREEN_CAPTURE
+        if (screenVideo) screenVideo->stop();
+#endif
+        if (voiceEnabled || videoEnabled || screenShareEnabled) {
+            std::cout << "Media stopped after room change. Reconnect with --room ID to resume.\n";
+        }
+    };
     std::atomic_bool running{true};
     std::thread receiver([&] {
         while (running) {
             const auto line = textClient.receiveLine(250);
             if (line.has_value()) {
+                std::lock_guard lock(mediaMutex);
+                if (*line == "ROOM_LEFT") {
+                    pauseMedia();
+                    currentRoom = 0;
+                } else if (line->starts_with("ROOM_JOINED ")) {
+                    std::istringstream response(*line);
+                    std::string command;
+                    std::uint32_t destination = 0;
+                    if (response >> command >> destination && destination != currentRoom) {
+                        pauseMedia();
+                        currentRoom = destination;
+                    }
+                }
                 std::cout << *line << '\n';
             }
         }
@@ -241,6 +270,7 @@ int main(int argc, char** argv) {
         }
 #ifdef ENABLE_LIVE_AUDIO_CLIENT
         if (line == "/mute" && voice) {
+            std::lock_guard lock(mediaMutex);
             voiceMuted = !voiceMuted;
             voice->setMuted(voiceMuted);
             std::cout << (voiceMuted ? "Microphone muted.\n" : "Microphone unmuted.\n");
@@ -253,6 +283,7 @@ int main(int argc, char** argv) {
         }
     }
     running = false;
+    receiver.join();
 #ifdef ENABLE_LIVE_AUDIO_CLIENT
     if (voice) voice->stop();
 #endif
@@ -261,7 +292,6 @@ int main(int argc, char** argv) {
     if (screenVideo) screenVideo->stop();
 #endif
     textClient.close();
-    receiver.join();
     std::cout << "Disconnected.\n";
     return 0;
 }

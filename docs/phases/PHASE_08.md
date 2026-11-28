@@ -1,6 +1,6 @@
 # Phase 8 — Multiple Rooms
 
-**Version:** 0.8 · **Status:** In progress — text/media room isolation implemented; live media switching pending · **Prerequisite:** Phase 7
+**Version:** 0.8 · **Status:** In progress — text/media room isolation implemented; automatic media restart pending · **Prerequisite:** Phase 7
 
 [Roadmap](../PLAN.md) · [Testing strategy](../TEST_PLAN.md) · [README](../../README.md)
 
@@ -65,7 +65,7 @@ never reached configuration, so it did not establish a red step for creation.
 The registry is now owned by the running server's control thread. Successful
 handshakes join `general`, and both connection teardown and shutdown remove
 membership. Text and media routing use room membership. Media session IDs match room IDs;
-active media registrations keep their current room until disconnect.
+membership changes revoke existing media registrations.
 
 ### Membership component — 8.2/8.3 foundation
 
@@ -116,10 +116,8 @@ chat or participant requests after leaving. IDs must be positive unsigned
 32-bit decimal integers. Room names follow the registry's ASCII rules.
 
 The original text-room increment limited media registration to `general`;
-the 8.5 increment below extends it to all existing rooms. A voice/video-registered connection cannot
-switch or leave (`ROOM_ERROR MEDIA_ACTIVE`), though rejoining its current room
-succeeds. This preserves membership for active media until live client switching is
-implemented. Reconnect with `--room ID` to start media in another room. These restrictions also apply to screen sharing,
+the 8.5 increment below extends it to all existing rooms. The original text increment rejected switching/leaving with active media;
+the switch revocation increment below replaces that restriction. That original restriction has been superseded by explicit revocation on room changes. Reconnect with `--room ID` to start media in another room. These restrictions also apply to screen sharing,
 which uses video registration.
 
 On 2026-11-28, new protocol and real-socket tests failed first at `ROOMS`
@@ -138,8 +136,7 @@ A successful `VOICE_PORT` or `VIDEO_PORT` registration uses the connection's
 current room ID as its media session ID. Both transports enforce room-scoped
 sender authorization and recipient lists. Registrations without membership
 return `ROOM_ERROR MEDIA_UNAVAILABLE`; disconnect revokes both transports.
-Existing `MEDIA_ACTIVE` switch/leave restrictions and idempotent same-room joins
-remain in effect.
+Same-room joins preserve registrations. Switch/leave revocation is described below.
 
 The native client accepts `--room ID` and waits for `ROOM_JOINED` before starting
 voice, webcam, or screen sharing. The room must already exist; failed selection
@@ -172,7 +169,22 @@ multi-room container scenario were not exercised. A separate client build in
 `build-phase8-media` also succeeded with `ENABLE_LIVE_AUDIO_CLIENT=ON` and
 `ENABLE_WAYLAND_SCREEN_CAPTURE=ON` (build verification only).
 
-Still pending: live media room switching, automatic participant-change
+### Media revocation on room changes
+
+Successful joins to a different room and leaves now revoke both media
+registrations under the relay lock before acknowledgement. Invalid destinations
+and same-room joins preserve registrations. Protocol clients register again in
+the destination room; the terminal client stops capture when it receives a
+successful membership change and requires reconnecting to resume media.
+Automatic restart is not yet implemented.
+
+The expanded real-socket tests first failed at the previous `MEDIA_ACTIVE`
+response. They now check revoked old-room sending and receiving, registration
+in the destination, leave revocation, and return to the original room. On 2026-11-28, the full default build and all
+39 automated tests passed again. The client also compiled with voice and
+Wayland screen sharing enabled. Hardware capture was not tested.
+
+Still pending: automatic media restart after switching, automatic participant-change
 notifications, and the five-client multi-room/container acceptance scenario.
 
 ## Completion criteria

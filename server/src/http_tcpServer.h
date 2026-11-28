@@ -43,6 +43,7 @@ namespace http {
         int queueReceive(Connection& connection);
         int queueSend(Connection& connection);
         void closeConnection(int socket);
+        void revokeMedia(Connection& connection);
         bool handleReceived(Connection& connection, std::size_t size);
         bool processFrame(Connection& connection, const std::string& frame);
         void processRoomCommand(Connection& connection, const room::Command& command);

@@ -438,22 +438,18 @@ namespace http {
             const auto destination = rooms.find(command.id);
             if (!destination) {
                 enqueueMessage(connection, "ROOM_ERROR NOT_FOUND\n");
-            } else if ((connection.voiceRegistered || connection.videoRegistered) &&
-                       rooms.roomOf(connection.senderId) != command.id) {
-                enqueueMessage(connection, "ROOM_ERROR MEDIA_ACTIVE\n");
-            } else if (rooms.join(connection.senderId, command.id)) {
+            } else {
+                if (rooms.roomOf(connection.senderId) != command.id) revokeMedia(connection);
+                rooms.join(connection.senderId, command.id);
                 enqueueMessage(connection, "ROOM_JOINED " + std::to_string(destination->id) +
                                           " " + destination->name + "\n");
             }
             break;
         }
         case room::CommandType::Leave:
-            if (connection.voiceRegistered || connection.videoRegistered) {
-                enqueueMessage(connection, "ROOM_ERROR MEDIA_ACTIVE\n");
-            } else {
-                rooms.leave(connection.senderId);
-                enqueueMessage(connection, "ROOM_LEFT\n");
-            }
+            revokeMedia(connection);
+            rooms.leave(connection.senderId);
+            enqueueMessage(connection, "ROOM_LEFT\n");
             break;
         case room::CommandType::Participants: {
             const auto current = rooms.roomOf(connection.senderId);
@@ -475,6 +471,20 @@ namespace http {
             enqueueMessage(connection, "PARTICIPANTS_END " + std::to_string(*current) + "\n");
             break;
         }
+        }
+    }
+
+    void TcpServer::revokeMedia(Connection& connection) {
+        // Hold the relay lock across both revocations before acknowledging a
+        // membership change. forward() also rechecks authorization under it.
+        std::lock_guard lock(audioMutex);
+        if (connection.voiceRegistered) {
+            audioTransport.unregisterSender(connection.sessionId, connection.senderId);
+            connection.voiceRegistered = false;
+        }
+        if (connection.videoRegistered) {
+            videoTransport.unregisterParticipant(connection.sessionId, connection.senderId);
+            connection.videoRegistered = false;
         }
     }
 

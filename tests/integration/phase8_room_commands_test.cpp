@@ -78,17 +78,17 @@ int main() {
         test::require(test::sendAll(alice.get(), "MSG back\n"), "Send after return");
         test::expectLine(carol.get(), "FROM Alice back", "Return to general");
 
-        // Active registrations keep their room until live media switching exists.
+        // Switching or leaving revokes active media registrations.
         test::require(test::sendAll(carol.get(), "VOICE_PORT 12345\n"), "Register voice");
         test::expectLine(carol.get(), "VOICE_READY 1 3 " +
                          std::to_string(fixture.server.mediaPort()), "Voice registration");
-        command(carol.get(), "ROOM_JOIN 2", "ROOM_ERROR MEDIA_ACTIVE");
-        command(carol.get(), "ROOM_LEAVE", "ROOM_ERROR MEDIA_ACTIVE");
+        command(carol.get(), "ROOM_JOIN 2", "ROOM_JOINED 2 gaming");
+        command(carol.get(), "ROOM_LEAVE", "ROOM_LEFT");
         command(carol.get(), "ROOM_JOIN 1", "ROOM_JOINED 1 general");
         test::require(test::sendAll(alice.get(), "VIDEO_PORT 12345\n"), "Register video");
         test::expectLine(alice.get(), "VIDEO_READY 1 1 " +
                          std::to_string(fixture.server.videoMediaPort()), "Video registration");
-        command(alice.get(), "ROOM_JOIN 2", "ROOM_ERROR MEDIA_ACTIVE");
-        command(alice.get(), "ROOM_LEAVE", "ROOM_ERROR MEDIA_ACTIVE");
+        command(alice.get(), "ROOM_JOIN 2", "ROOM_JOINED 2 gaming");
+        command(alice.get(), "ROOM_LEAVE", "ROOM_LEFT");
     });
 }
