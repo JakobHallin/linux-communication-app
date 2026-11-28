@@ -8,10 +8,23 @@ COPY CMakeLists.txt ./
 COPY server/ server/
 COPY client/ client/
 COPY common/ common/
+COPY tests/manual/ tests/manual/
 RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
     && cmake --build build --target communication_server -j2
 
-FROM ubuntu:24.04
+FROM builder AS network-builder
+RUN cmake -S . -B build -DENABLE_NETWORK_TEST_PEER=ON \
+    && cmake --build build --target phase5_network_peer -j2
+
+FROM ubuntu:24.04 AS network-demo
+RUN apt-get update && apt-get install -y --no-install-recommends liburing2 libopus0 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=network-builder /app/build/communication_server /usr/local/bin/communication_server
+COPY --from=network-builder /app/build/phase5_network_peer /usr/local/bin/phase5_network_peer
+USER 65534:65534
+ENTRYPOINT ["/usr/local/bin/communication_server"]
+
+FROM ubuntu:24.04 AS server-runtime
 RUN apt-get update && apt-get install -y --no-install-recommends liburing2 libopus0 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /app/build/communication_server /usr/local/bin/communication_server

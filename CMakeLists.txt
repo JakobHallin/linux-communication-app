@@ -31,6 +31,23 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/common/include)
 
+# Opt-in hardware-free peer; built explicitly for the virtual-network demo.
+option(ENABLE_NETWORK_TEST_PEER "Build the separate-IP synthetic voice peer" OFF)
+if(ENABLE_NETWORK_TEST_PEER)
+add_executable(phase5_network_peer EXCLUDE_FROM_ALL
+    tests/manual/phase5_network_peer.cpp
+    client/src/text_client.cpp
+    common/src/audio_codec.cpp
+    common/src/audio_packet.cpp
+    common/src/audio_stream_mixer.cpp
+)
+target_include_directories(phase5_network_peer PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/client/include
+    ${OPUS_INCLUDE_DIR}
+)
+target_link_libraries(phase5_network_peer PRIVATE ${OPUS_LIBRARY})
+endif()
+
 add_library(audio_transport STATIC
     common/src/audio_packet.cpp
     common/src/audio_session.cpp

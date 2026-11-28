@@ -114,7 +114,7 @@ namespace http {
             cleanup();
             return -1;
         }
-        std::cout << "Video UDP relay listening on port " << videoTransport.port() << '\n';
+        std::cout << "Video UDP relay listening on port " << videoTransport.port() << std::endl;
         audioThread = std::thread([this] {
             while (running) {
                 std::optional<media::AudioPacket> audioPacket;

@@ -5,6 +5,9 @@ cmake-build-*
 communication_server
 communication_client
 tests
+!tests/
+tests/*
+!tests/manual/
 docs
 *.log
 *.sqlite*

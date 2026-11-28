@@ -7,7 +7,7 @@
 ## Goal
 
 Support group voice in the shared chat session. Verify it on one computer with
-automated localhost tests, a planned separate-IP synthetic scenario, and native
+automated localhost tests, a separate-IP synthetic scenario, and native
 microphone/headphone checks. Three-to-five-user physical LAN testing is optional.
 
 **In scope:** capture/playback, codec, UDP-based transport, sender-to-session association, server forwarding, multiple streams, mute, jitter and packet-loss handling. **Out of scope:** webcam video, screen sharing, internet NAT traversal unless LAN tests demonstrate a need.
@@ -17,8 +17,8 @@ microphone/headphone checks. Three-to-five-user physical LAN testing is optional
 The immediate milestone is the [single-computer voice checklist](../TEST_PLAN.md#phase-5-real-client-acceptance).
 It uses three native client processes and real audio hardware. Earlier local
 two-client checks are documented; the consolidated checklist is pending.
-Automated localhost tests remain the default. A small separate-IP virtual-network
-scenario with synthetic audio is planned in the testing plan. Physical LAN
+Automated localhost tests remain the default. An opt-in separate-IP synthetic voice/text scenario passed its Docker build and bridge run on 2026-11-28;
+see the test suite guide for its launcher. Physical LAN
 acceptance is optional and unverified, and does not block starting rooms.
 The physical LAN runbook below describes additional optional verification.
 
@@ -46,7 +46,7 @@ The implemented transport is UDP with Opus audio and ALSA device access.
 | 5.4 | Forward packets to group participants | Fake recipient set excludes sender/nonmembers |
 | 5.5 | Receive/play multiple independent audio streams | Deterministic fake-source tests |
 | 5.6 | Implement mute and basic jitter/loss tolerance | Mute, reorder, loss, and stream stop tests |
-| 5.7 | Verify voice end to end on one computer | Localhost regression, planned separate-IP synthetic scenario, and manual audio checklist; physical LAN optional |
+| 5.7 | Verify voice end to end on one computer | Localhost regression, separate-IP synthetic scenario, and manual audio checklist; physical LAN optional |
 
 The tests through 5.6 are protocol and media-component tests. They may use
 synthetic audio or test sockets. The local acceptance milestone additionally

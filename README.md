@@ -22,8 +22,8 @@ Those records do not replace running the tests on your current checkout.
 The immediate voice milestone is the [single-computer acceptance checklist](docs/TEST_PLAN.md#phase-5-real-client-acceptance):
 three native client processes, one microphone sender, one listener, and one
 silent participant. Earlier local checks are documented; the consolidated
-checklist is still pending. Normal automated tests use localhost sockets. A small separate-IP virtual-network
-scenario is planned in the testing plan, with synthetic audio and no container
+checklist is still pending. Normal automated tests use localhost sockets. An opt-in separate-IP virtual-network
+scenario passed a Docker bridge run with synthetic audio and no container
 audio devices. Physical LAN testing is optional and is not a prerequisite for
 starting rooms. The manual hardware check needs only native clients.
 
@@ -208,7 +208,7 @@ Use headphones. To swap Alice and Bob, set both `ACTIVE_CLIENT=Bob` and
 `LISTENER_CLIENT=Alice`; Carol remains the silent client. Press `Ctrl-C` to
 cleanly stop all processes. The script is a quick listening check; its background
 clients do not expose interactive text or mute controls. It does not replace the
-manual acceptance checklist or the planned separate-IP virtual-network scenario.
+manual acceptance checklist or the separate-IP virtual-network scenario.
 
 ## Webcam and screen sharing
 
@@ -272,7 +272,7 @@ or planned for later.
 - [x] Phase 2 — Replace blocking server I/O with `io_uring`
 - [x] Phase 3 — Two-client text chat with framing, validation, ordering, and cleanup
 - [x] Phase 4 — Dockerized LAN text chat with five native clients
-- [ ] Phase 5 — Group voice (earlier local two-client demo verified; consolidated local checklist pending; separate-IP scenario planned; physical LAN optional and unverified)
+- [ ] Phase 5 — Group voice (earlier local two-client demo verified; consolidated local checklist pending; separate-IP scenario verified; physical LAN optional and unverified)
 - [x] Phase 6 — Webcam video (V4L2/MJPEG capture, authorized UDP relay, live viewer, and voice/text coexistence verified locally with headphones)
 - [x] Phase 7 — Wayland screen sharing (implemented; synthetic tests and desktop capture results documented in the phase guide)
 - [ ] Phase 8 — Multiple rooms

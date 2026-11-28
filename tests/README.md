@@ -48,7 +48,7 @@ The optional VS Code tasks configure, build, and test the same preset in order.
 For voice hardware acceptance, use the single
 [local voice checklist](../docs/TEST_PLAN.md#phase-5-real-client-acceptance);
 the testing plan also scopes a separate-IP virtual-network scenario using
-synthetic audio (planned, not yet implemented). Physical LAN checks are optional
+synthetic audio (Docker build and bridge run verified 2026-11-28). Physical LAN checks are optional
 and recorded separately.
 
 The preset uses `build-tests/`, while the root README's explicit build steps
@@ -60,6 +60,26 @@ Local automated integration tests create their own servers on ephemeral ports;
 you do not need to launch `communication_server` first. The opt-in container
 tests are the exception: they require an externally running server as described
 in [Phase 4](../docs/phases/PHASE_04.md).
+
+## Virtual-network voice check
+
+The opt-in [launcher](scripts/phase5_virtual_network.sh) runs the real server and
+three [synthetic protocol peers](manual/phase5_network_peer.cpp) in separate
+containers on an internal Docker bridge. No host ports or audio devices are
+exposed. Alice and Bob send Opus tones; Carol receives and mixes both. All
+participants also exchange TCP text. These peers reuse production protocol,
+codec, mixer, and text-client code; they are not the hardware voice executable.
+
+Build the `network-demo` target of the root Dockerfile, using image tag
+`communication-network-demo`, then run `./tests/scripts/phase5_virtual_network.sh`
+from the project root. `NETWORK_TEST_IMAGE` overrides the image tag. Docker
+access, GNU `timeout`, and a host kernel permitting `io_uring` are required.
+The launcher applies the existing seccomp profile to the server, prints the
+container IPs and peer results, and removes its containers/network on exit.
+
+This is separate from default CTest. The Docker image build and three-peer container scenario passed on 2026-11-28. Reconnect/revocation coverage remains
+planned; a passing run covers only the assertions reported by the peer.
+It does not establish hardware audio quality or physical LAN behavior.
 
 ## What a passing suite establishes
 

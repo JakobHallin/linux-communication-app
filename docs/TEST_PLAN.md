@@ -35,7 +35,7 @@ interfaces and routing on the same machine; it does not require virtual machines
 or passing audio devices into containers. Neither setup establishes physical
 Wi-Fi behavior. Physical LAN testing is optional and does not block development.
 
-### Small virtual-network scenario — planned
+### Small virtual-network scenario — implemented subset verified
 
 Keep this outside the default CTest run because it requires container or network
 namespace support. Reuse the existing server and protocol/codec components;
@@ -47,24 +47,39 @@ Use dynamically advertised UDP media ports directly on the bridge; do not assume
 the existing Docker TCP port mapping also exposes media. The server needs the
 existing `io_uring` container permissions described in [Phase 4](phases/PHASE_04.md).
 
-- [ ] Each client completes the real TCP name handshake and voice registration.
-- [ ] Text from one client reaches the other two while media is active.
-- [ ] Two clients generate distinguishable synthetic Opus streams; receivers
+- [x] Each client completes the real TCP name handshake and voice registration.
+- [x] Text from one client reaches the other two while media is active.
+- [x] Two clients generate distinguishable synthetic Opus streams; receivers
       verify sender identities, sequence numbers, decoded audio, and mixing.
-- [ ] Each sender receives the other stream, and the third client receives both.
+- [x] Each sender receives the other stream, and the third client receives both.
 - [ ] Disconnect one sender; remaining text/media continues, and its registration
       is revoked. Reconnect it and verify delivery resumes with its new identity.
-- [ ] Shut down the scenario and remove its processes and private network.
+- [x] Shut down the scenario and remove its processes and private network.
 
 Bound waits and report failures with the client role and scenario step. A single
 launcher should own setup and cleanup. Record the source commit, topology/IPs,
 runtime environment, and results. Synthetic test peers prove the exercised
 protocol path; they do not prove microphone capture or audible playback.
 
-This scenario is planned, not implemented or verified. Existing localhost and
+The [launcher](../tests/scripts/phase5_virtual_network.sh) and synthetic peer
+implement handshake, concurrent text, two audio senders, decoding/mixing, and
+cleanup. The Docker image build and scenario passed on 2026-11-28. Reconnect and revocation checks above
+remain planned. See [setup instructions](../tests/README.md#virtual-network-voice-check). Existing localhost and
 Docker text tests remain useful; they do not establish the separate-IP voice
 scenario above. Delay/loss injection is optional later work if a concrete
 reliability question requires it.
+
+Recorded run: 2026-11-28, working tree based on commit `b5a23bb` with the
+virtual-network additions and packaging/readiness fixes. Ubuntu 24.04 image,
+GCC 13.3, Docker 29.10.0, host Linux 6.8.0-151-generic. Server `172.20.0.2`,
+Alice `172.20.0.3`, Bob `172.20.0.4`, Carol `172.20.0.5` on an internal bridge.
+All peers exited zero with handshake, text, Opus relay, sender/session exclusion,
+sequence, and decode/mix checks passing. A subsequent Docker inspection found
+no scenario containers or networks. The tone frequencies differ, but assertions
+check decoded non-silence and stream counts, not spectral identification.
+The default CTest suite was not run: the editor build tool could not configure
+because no configure preset was active. This does not negate the successful
+Docker build/run, and does not establish a full regression pass.
 
 ## Initial checks
 
@@ -188,7 +203,7 @@ interactive text/mute controls, so it does not replace this checklist.
 | Evidence | Current recorded status |
 | --- | --- |
 | Local voice | Earlier two-client capture/playback/mute checks documented; this consolidated three-client checklist has not been recorded as completed |
-| Virtual-network voice | Planned; separate-IP synthetic voice scenario not implemented or verified |
+| Virtual-network voice | Docker build and three-client bridge run passed 2026-11-28; reconnect/revocation coverage pending |
 | Physical LAN voice | Optional and unverified |
 
 This local milestone permits moving on to rooms while keeping physical LAN
