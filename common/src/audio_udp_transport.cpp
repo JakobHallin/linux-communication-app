@@ -91,13 +91,25 @@ namespace media {
             const int ready = poll(&descriptor, 1, static_cast<int>(remaining));
             if (ready <= 0) return std::nullopt;
 
+            sockaddr_in source{};
+            socklen_t sourceLength = sizeof(source);
             const auto received = recvfrom(socketFd, buffer.data(), buffer.size(), 0,
-                                           nullptr, nullptr);
+                                           reinterpret_cast<sockaddr*>(&source), &sourceLength);
             if (received <= 0) continue;
             const std::vector<std::uint8_t> bytes(buffer.begin(),
                                                   buffer.begin() + received);
             const auto packet = deserializeAudioPacket(bytes);
-            if (packet && sessions.accepts(*packet)) return packet;
+            if (!packet || !sessions.accepts(*packet)) continue;
+            // Server registrations bind the claimed identity to its UDP source.
+            // registerSender alone remains available for endpoint-free transport use.
+            const auto session = endpoints.find(packet->sessionId);
+            if (session != endpoints.end()) {
+                const auto sender = session->second.find(packet->senderId);
+                if (sender != session->second.end() &&
+                    (sender->second.sin_addr.s_addr != source.sin_addr.s_addr ||
+                     sender->second.sin_port != source.sin_port)) continue;
+            }
+            return packet;
         }
     }
 

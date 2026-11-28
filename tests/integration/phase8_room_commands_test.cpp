@@ -57,8 +57,6 @@ int main() {
         quiet(alice.get(), "General text leaked into gaming");
         quiet(bob.get(), "General text leaked into gaming");
 
-        command(alice.get(), "VOICE_PORT 12345", "ROOM_ERROR MEDIA_UNAVAILABLE");
-        command(alice.get(), "VIDEO_PORT 12345", "ROOM_ERROR MEDIA_UNAVAILABLE");
         command(alice.get(), "ROOM_JOIN 999", "ROOM_ERROR NOT_FOUND");
         test::require(test::sendAll(bob.get(), "MSG still gaming\n"), "Send after invalid join");
         test::expectLine(alice.get(), "FROM Bob still gaming", "Failed join preserves room");
@@ -80,8 +78,7 @@ int main() {
         test::require(test::sendAll(alice.get(), "MSG back\n"), "Send after return");
         test::expectLine(carol.get(), "FROM Alice back", "Return to general");
 
-        // Until media room switching is implemented, active registrations keep
-        // their room and cannot leave or switch into a text-only room.
+        // Active registrations keep their room until live media switching exists.
         test::require(test::sendAll(carol.get(), "VOICE_PORT 12345\n"), "Register voice");
         test::expectLine(carol.get(), "VOICE_READY 1 3 " +
                          std::to_string(fixture.server.mediaPort()), "Voice registration");

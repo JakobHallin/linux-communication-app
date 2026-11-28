@@ -139,6 +139,17 @@ namespace media {
         return datagrams;
     }
 
+    std::optional<VideoDatagramIdentity> videoDatagramIdentity(
+        const std::vector<std::uint8_t>& datagram) {
+        if (datagram.size() < headerBytes || datagram.size() > maximumVideoDatagramBytes ||
+            datagram[4] != version) return std::nullopt;
+        const bool complete = std::equal(magic.begin(), magic.end(), datagram.begin());
+        const bool fragment = datagram.size() >= fragmentHeaderBytes &&
+            std::equal(fragmentMagic.begin(), fragmentMagic.end(), datagram.begin());
+        if (!complete && !fragment) return std::nullopt;
+        return VideoDatagramIdentity{read32(datagram, 6), read32(datagram, 10)};
+    }
+
     std::size_t VideoFrameReassembler::KeyHash::operator()(const Key& key) const {
         std::size_t hash = key.sessionId;
         hash = hash * 31 + key.senderId;

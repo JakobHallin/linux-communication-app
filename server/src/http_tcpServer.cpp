@@ -362,10 +362,12 @@ namespace http {
 
         if (frame.rfind("MSG ", 0) != 0 || frame.size() == 4) {
             if (const auto voicePort = parseVoicePort(frame); voicePort.has_value()) {
-                if (rooms.roomOf(connection.senderId) != 1) {
+                const auto currentRoom = rooms.roomOf(connection.senderId);
+                if (!currentRoom) {
                     enqueueMessage(connection, "ROOM_ERROR MEDIA_UNAVAILABLE\n");
                     return true;
                 }
+                connection.sessionId = *currentRoom;
                 sockaddr_in endpoint = connection.peerAddress;
                 endpoint.sin_port = htons(*voicePort);
                 std::uint16_t mediaPort = 0;
@@ -383,10 +385,12 @@ namespace http {
                 return true;
             }
             if (const auto videoPort = parseVideoPort(frame); videoPort.has_value()) {
-                if (rooms.roomOf(connection.senderId) != 1) {
+                const auto currentRoom = rooms.roomOf(connection.senderId);
+                if (!currentRoom) {
                     enqueueMessage(connection, "ROOM_ERROR MEDIA_UNAVAILABLE\n");
                     return true;
                 }
+                connection.sessionId = *currentRoom;
                 sockaddr_in endpoint = connection.peerAddress;
                 endpoint.sin_port = htons(*videoPort);
                 std::uint16_t mediaPort = 0;

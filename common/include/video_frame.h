@@ -28,6 +28,17 @@ namespace media {
     std::vector<std::vector<std::uint8_t>> serializeVideoFrameDatagrams(
         const VideoFrame& frame);
 
+    struct VideoDatagramIdentity {
+        std::uint32_t sessionId;
+        std::uint32_t senderId;
+    };
+
+    // Read the common identity header so transports can authorize every
+    // datagram before it contributes to a fragmented frame. Body validation
+    // remains the reassembler's responsibility.
+    std::optional<VideoDatagramIdentity> videoDatagramIdentity(
+        const std::vector<std::uint8_t>& datagram);
+
     class VideoFrameReassembler {
     public:
         std::optional<VideoFrame> accept(

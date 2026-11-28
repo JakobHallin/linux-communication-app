@@ -118,9 +118,14 @@ test infrastructure is not a meaningful failing behavior test.
 
 These categories follow the roadmap. Phases 1–7 now have implemented tests;
 room-registry, membership, and command tests also pass, including three-client
-text isolation, client controls, disconnect/reconnect cleanup, and media-room
-restrictions. Cross-room media routing, five-client room acceptance, automatic
-participant notifications, and persistence remain planned. See the root README for current feature
+text isolation, client controls, and disconnect/reconnect cleanup. The media-room
+increment adds real UDP isolation across two rooms for audio, webcam frames, and
+fragmented screen-sized payloads, rejection of forged room/sender identities,
+fragment injection, registration without membership, and disconnect revocation.
+A separate CLI test checks `--room ID`, malformed/missing rooms, and default
+startup. These use synthetic media; hardware capture quality is not established.
+Live media switching, five-client room acceptance, automatic participant
+notifications, and persistence remain planned. See the root README for current feature
 status. Keep tests for existing guarantees as features evolve, and update
 assertions when an earlier protocol is deliberately replaced.
 

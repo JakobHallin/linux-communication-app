@@ -1,6 +1,6 @@
 # Phase 8 — Multiple Rooms
 
-**Version:** 0.8 · **Status:** In progress — text rooms integrated and tested; media rooms pending · **Prerequisite:** Phase 7
+**Version:** 0.8 · **Status:** In progress — text/media room isolation implemented; live media switching pending · **Prerequisite:** Phase 7
 
 [Roadmap](../PLAN.md) · [Testing strategy](../TEST_PLAN.md) · [README](../../README.md)
 
@@ -64,8 +64,8 @@ never reached configuration, so it did not establish a red step for creation.
 
 The registry is now owned by the running server's control thread. Successful
 handshakes join `general`, and both connection teardown and shutdown remove
-membership. Text routing uses the registry; media still uses the original
-general session under the restrictions described below.
+membership. Text and media routing use room membership. Media session IDs match room IDs;
+active media registrations keep their current room until disconnect.
 
 ### Membership component — 8.2/8.3 foundation
 
@@ -115,12 +115,11 @@ failed creation, `NOT_FOUND` for missing destinations, and `NOT_IN_ROOM` for
 chat or participant requests after leaving. IDs must be positive unsigned
 32-bit decimal integers. Room names follow the registry's ASCII rules.
 
-Media registration is limited to `general`; elsewhere it returns
-`ROOM_ERROR MEDIA_UNAVAILABLE`. A voice/video-registered connection cannot
+The original text-room increment limited media registration to `general`;
+the 8.5 increment below extends it to all existing rooms. A voice/video-registered connection cannot
 switch or leave (`ROOM_ERROR MEDIA_ACTIVE`), though rejoining its current room
-succeeds. This keeps the existing media session in general until media-room
-authorization and client switching are implemented. Reconnect without media
-options to use text rooms. These restrictions also apply to screen sharing,
+succeeds. This preserves membership for active media until live client switching is
+implemented. Reconnect with `--room ID` to start media in another room. These restrictions also apply to screen sharing,
 which uses video registration.
 
 On 2026-11-28, new protocol and real-socket tests failed first at `ROOMS`
@@ -133,8 +132,48 @@ sorted participant views, three-client text isolation, invalid-switch rollback,
 leave/rejoin, disconnect/reconnect cleanup, client input validation, and media
 restrictions. The CLI controls compile; interactive hardware checks were not run.
 
-Still pending: automatic participant-change notifications, media-room routing
-and switching, and the five-client multi-room/container acceptance scenario.
+### Media registration and isolation — 8.5
+
+A successful `VOICE_PORT` or `VIDEO_PORT` registration uses the connection's
+current room ID as its media session ID. Both transports enforce room-scoped
+sender authorization and recipient lists. Registrations without membership
+return `ROOM_ERROR MEDIA_UNAVAILABLE`; disconnect revokes both transports.
+Existing `MEDIA_ACTIVE` switch/leave restrictions and idempotent same-room joins
+remain in effect.
+
+The native client accepts `--room ID` and waits for `ROOM_JOINED` before starting
+voice, webcam, or screen sharing. The room must already exist; failed selection
+stops startup instead of enabling media in general. Default startup is unchanged.
+
+The relays validate each registered sender's UDP source IP and port. Video
+identity headers are checked before reassembly so a foreign fragment cannot
+contribute to an authorized member's frame. This does not provide cryptographic
+authentication or protect against network-level source spoofing. The audio
+transport's low-level `registerSender` API still permits endpoint-free use;
+the TCP server always uses endpoint-bound `registerParticipant`.
+
+The new [media integration test](../../tests/integration/phase8_room_media_test.cpp)
+uses four clients across two rooms. It checks bidirectional room isolation for
+synthetic audio, webcam frames, fragmented screen-sized frames, forged identities,
+fragment poisoning, rejected switches, disconnect revocation, reconnect identity,
+and rejection of registration after leaving. The
+[CLI test](../../tests/integration/phase8_room_startup_test.cpp) launches the real
+client and checks existing/missing/invalid startup rooms and default behavior.
+
+On 2026-11-28, the new media test first failed at voice registration in room 2.
+After room-based registration was implemented, it failed at the forged sender
+check. Source endpoint validation then made the scenario pass. The CLI test
+first failed because `--room 2` was ignored, then passed after startup selection
+was implemented. Fresh configuration and the full default build succeeded with
+`cmake --preset automated-tests` and
+`cmake --build --preset automated-tests --parallel 4`; all **39 automated tests
+passed** with `ctest --preset automated-tests`. Hardware capture and the
+multi-room container scenario were not exercised. A separate client build in
+`build-phase8-media` also succeeded with `ENABLE_LIVE_AUDIO_CLIENT=ON` and
+`ENABLE_WAYLAND_SCREEN_CAPTURE=ON` (build verification only).
+
+Still pending: live media room switching, automatic participant-change
+notifications, and the five-client multi-room/container acceptance scenario.
 
 ## Completion criteria
 

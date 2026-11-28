@@ -9,9 +9,6 @@
 #include <array>
 
 namespace media {
-    namespace {
-    }
-
     VideoUdpTransport::VideoUdpTransport(std::uint16_t port)
         : requestedPort(port) {}
 
@@ -96,11 +93,21 @@ namespace media {
                 return std::nullopt;
             }
 
+            sockaddr_in source{};
+            socklen_t sourceLength = sizeof(source);
             const auto received = recvfrom(socketFd, buffer.data(), buffer.size(),
-                                           0, nullptr, nullptr);
+                                           0, reinterpret_cast<sockaddr*>(&source), &sourceLength);
             if (received <= 0) continue;
             const std::vector<std::uint8_t> bytes(buffer.begin(),
                                                   buffer.begin() + received);
+            const auto identity = videoDatagramIdentity(bytes);
+            if (!identity) continue;
+            const auto session = endpoints.find(identity->sessionId);
+            if (session == endpoints.end()) continue;
+            const auto sender = session->second.find(identity->senderId);
+            if (sender == session->second.end() ||
+                sender->second.sin_addr.s_addr != source.sin_addr.s_addr ||
+                sender->second.sin_port != source.sin_port) continue;
             const auto frame = reassembler.accept(bytes);
             if (frame && senders.contains(frame->sessionId) &&
                 senders.at(frame->sessionId).contains(frame->senderId)) {

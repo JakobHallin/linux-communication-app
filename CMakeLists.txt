@@ -178,6 +178,44 @@ target_link_libraries(communication_server PRIVATE
 )
 
 if(BUILD_TESTING)
+    add_executable(phase8_room_startup_test
+        tests/integration/phase8_room_startup_test.cpp
+        server/src/http_tcpServer.cpp
+        server/src/chat_protocol.cpp
+        common/src/video_udp_transport.cpp
+        common/src/video_frame.cpp
+    )
+    target_include_directories(phase8_room_startup_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/server/src
+        ${LIBURING_INCLUDE_DIR}
+    )
+    target_link_libraries(phase8_room_startup_test PRIVATE
+        Threads::Threads ${LIBURING_LIBRARY} audio_transport room_registry
+    )
+    add_dependencies(phase8_room_startup_test communication_client)
+    add_test(NAME phase8_room_startup_test
+        COMMAND phase8_room_startup_test $<TARGET_FILE:communication_client>)
+    set_tests_properties(phase8_room_startup_test PROPERTIES LABELS "phase8;integration")
+
+    add_executable(phase8_room_media_test
+        tests/integration/phase8_room_media_test.cpp
+        client/src/text_client.cpp
+        server/src/http_tcpServer.cpp
+        server/src/chat_protocol.cpp
+        common/src/video_udp_transport.cpp
+        common/src/video_frame.cpp
+    )
+    target_include_directories(phase8_room_media_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/client/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/server/src
+        ${LIBURING_INCLUDE_DIR}
+    )
+    target_link_libraries(phase8_room_media_test PRIVATE
+        Threads::Threads ${LIBURING_LIBRARY} audio_transport room_registry
+    )
+    add_test(NAME phase8_room_media_test COMMAND phase8_room_media_test)
+    set_tests_properties(phase8_room_media_test PROPERTIES LABELS "phase8;integration")
+
     add_executable(phase8_room_client_test
         tests/integration/phase8_room_client_test.cpp
         client/src/text_client.cpp

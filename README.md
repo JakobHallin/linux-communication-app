@@ -14,7 +14,7 @@ Video viewing currently uses a separate receiver piped to `ffplay`.
 | Voice | Optional ALSA/Opus capture and playback, mute, and synthetic automated tests; local live checks documented, physical LAN verification optional, unverified |
 | Webcam | V4L2/MJPEG sender and separate receiver; automated protocol/transport tests and documented local live checks |
 | Screen sharing | Optional Wayland Portal/PipeWire capture and MJPEG encoding; synthetic tests and desktop capture checks documented in [Phase 7](docs/phases/PHASE_07.md) |
-| Rooms and persistence | Text rooms support create/list/join/leave, participant views, and isolated chat with automated socket tests; media remains in general; persistence not implemented |
+| Rooms and persistence | Text rooms support create/list/join/leave, participant views, and isolated chat with automated socket tests; room-scoped media registration and forwarding; live media switching and persistence not implemented |
 
 The phase documents describe development history and acceptance results.
 Those records do not replace running the tests on your current checkout.
@@ -27,7 +27,7 @@ scenario passed a Docker bridge run with synthetic audio and no container
 audio devices. Physical LAN testing is optional and is not a prerequisite for
 starting rooms. The manual hardware check needs only native clients.
 
-## Text rooms
+## Rooms
 
 New connections join `general` (room `1`). Use `/rooms` to list room IDs,
 `/create gaming` to create a room, and `/join 2` to enter it. Creating a room
@@ -35,11 +35,26 @@ does not move you into it. `/who` lists participants in your current room;
 `/leave` removes your membership until you join again. Chat is delivered only
 to other participants in the same room. Failed joins preserve your current room.
 
-Voice, webcam, and screen sharing currently remain in `general`. A client
+Voice, webcam, and screen sharing are forwarded only within the registered
+participant's room. Create a room with `/create gaming`, read its ID with
+`/rooms`, then select that existing room before starting media:
+
+```bash
+./build/communication_client 127.0.0.1 8080 Alice --room 2 --voice
+./build/communication_client 127.0.0.1 8080 Bob --room 2 --video /dev/video0
+```
+
+`--room ID` also works with `--screen-share`. Without it, startup uses `general`.
+An invalid or missing room stops startup before media registration. A client
 with registered media cannot leave or switch rooms (`ROOM_ERROR MEDIA_ACTIVE`);
-reconnect without media options to use text rooms. Media registration outside
-`general` is rejected (`ROOM_ERROR MEDIA_UNAVAILABLE`). Media room switching
+reconnect with `--room ID` to choose another room. Registration without room
+membership is rejected (`ROOM_ERROR MEDIA_UNAVAILABLE`). Live media switching
 and automatic participant-change notifications are still planned.
+
+The server checks registered UDP source IP/port as well as session and sender
+IDs, including each video/screen fragment before reassembly. This is endpoint
+validation, not cryptographic authentication; the current protocol is intended
+for the project's trusted LAN environment.
 
 ## Architecture at a glance
 
@@ -277,7 +292,7 @@ or planned for later.
 | [Phase 5 — Group voice](docs/phases/PHASE_05.md) | ALSA/Opus audio, mute, and UDP relay | Implemented; physical LAN verification optional, unverified |
 | [Phase 6 — Webcam video](docs/phases/PHASE_06.md) | V4L2/MJPEG capture, relay, and separate viewer | Implemented; local live checks documented |
 | [Phase 7 — Screen sharing](docs/phases/PHASE_07.md) | Wayland Portal/PipeWire capture and screen streaming | Implemented; desktop capture checks documented |
-| [Phase 8 — Multiple rooms](docs/phases/PHASE_08.md) | Room membership and communication isolation | In progress; text rooms integrated and tested; media rooms pending |
+| [Phase 8 — Multiple rooms](docs/phases/PHASE_08.md) | Room membership and communication isolation | In progress; text/media room isolation implemented; live media switching pending |
 | [Phase 9 — SQLite persistence](docs/phases/PHASE_09.md) | Optional persistent storage | Planned; optional |
 
 ## Development status

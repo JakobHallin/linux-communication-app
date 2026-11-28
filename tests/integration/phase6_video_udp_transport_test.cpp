@@ -33,6 +33,7 @@ int main() {
 
     const int senderSocket = socket(AF_INET, SOCK_DGRAM, 0);
     TEST_CHECK(senderSocket >= 0);
+    const auto senderEndpoint = bindReceiver(senderSocket);
     sockaddr_in destination{};
     destination.sin_family = AF_INET;
     destination.sin_port = htons(transport.port());
@@ -51,7 +52,7 @@ int main() {
     TEST_CHECK(memberSocket >= 0 && otherSessionSocket >= 0);
     const auto memberEndpoint = bindReceiver(memberSocket);
     const auto otherSessionEndpoint = bindReceiver(otherSessionSocket);
-    transport.registerParticipant(11, 22, destination);
+    transport.registerParticipant(11, 22, senderEndpoint);
     transport.registerParticipant(11, 33, memberEndpoint);
     transport.registerParticipant(99, 44, otherSessionEndpoint);
 

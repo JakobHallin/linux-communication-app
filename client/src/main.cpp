@@ -9,6 +9,7 @@
 #endif
 
 #include <atomic>
+#include <chrono>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -21,12 +22,21 @@ int main(int argc, char** argv) {
     bool voiceEnabled = false;
     bool videoEnabled = false;
     bool screenShareEnabled = false;
+    std::optional<std::uint32_t> initialRoom;
     std::string voiceCapture = "default";
     std::string voicePlayback = "default";
     std::string videoDevice = "/dev/video0";
     for (int argument = 4; argument < argc; ++argument) {
         const std::string option = argv[argument];
-        if (option == "--voice") {
+        if (option == "--room") {
+            const auto command = room::parseCommand("ROOM_JOIN " +
+                (argument + 1 < argc ? std::string(argv[++argument]) : std::string{}));
+            if (!command) {
+                std::cerr << "Usage: --room ID (a positive room number from /rooms)\n";
+                return 1;
+            }
+            initialRoom = command->id;
+        } else if (option == "--voice") {
             voiceEnabled = true;
             if (argument + 1 < argc && std::string(argv[argument + 1]).rfind("--", 0) != 0) {
                 voiceCapture = argv[++argument];
@@ -66,8 +76,33 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    std::cout << *welcome << '\n'
-              << "Connected to general. Type messages; use /quit to disconnect.\n"
+    std::cout << *welcome << '\n';
+    if (initialRoom) {
+        if (!textClient.joinRoom(*initialRoom)) {
+            std::cerr << "Failed to request startup room\n";
+            return 1;
+        }
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        const std::string acknowledgement = "ROOM_JOINED " + std::to_string(*initialRoom) + " ";
+        bool joined = false;
+        while (std::chrono::steady_clock::now() < deadline) {
+            const auto response = textClient.receiveLine(250);
+            if (!response) continue;
+            std::cout << *response << '\n';
+            if (response->starts_with(acknowledgement)) {
+                joined = true;
+                break;
+            }
+            if (response->starts_with("ROOM_ERROR ")) break;
+        }
+        if (!joined) {
+            std::cerr << "Failed to join startup room\n";
+            return 1;
+        }
+    } else {
+        std::cout << "Connected to general.\n";
+    }
+    std::cout << "Type messages; use /quit to disconnect.\n"
               << "Rooms: /rooms, /create NAME, /join ID, /leave, /who.\n";
 #ifdef ENABLE_LIVE_AUDIO_CLIENT
     std::unique_ptr<client::VoiceClient> voice;
