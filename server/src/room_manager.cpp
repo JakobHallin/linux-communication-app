@@ -3,6 +3,30 @@
 #include <limits>
 
 namespace http {
+    bool RoomManager::join(std::uint32_t participantId, std::uint32_t roomId) {
+        if (participantId == 0 || !rooms.contains(roomId)) return false;
+        memberships.insert_or_assign(participantId, roomId);
+        return true;
+    }
+
+    bool RoomManager::leave(std::uint32_t participantId) {
+        return memberships.erase(participantId) != 0;
+    }
+
+    std::optional<std::uint32_t> RoomManager::roomOf(std::uint32_t participantId) const {
+        const auto found = memberships.find(participantId);
+        if (found == memberships.end()) return std::nullopt;
+        return found->second;
+    }
+
+    std::vector<std::uint32_t> RoomManager::participants(std::uint32_t roomId) const {
+        std::vector<std::uint32_t> result;
+        for (const auto& [participantId, membershipRoomId] : memberships) {
+            if (membershipRoomId == roomId) result.push_back(participantId);
+        }
+        return result;
+    }
+
     RoomManager::RoomManager() {
         rooms.emplace(1, Room{1, "general"});
     }

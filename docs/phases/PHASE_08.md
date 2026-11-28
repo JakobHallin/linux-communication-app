@@ -1,6 +1,6 @@
 # Phase 8 — Multiple Rooms
 
-**Version:** 0.8 · **Status:** In progress — registry added, unverified · **Prerequisite:** Phase 7
+**Version:** 0.8 · **Status:** In progress — registry and membership unit-tested; integration pending · **Prerequisite:** Phase 7
 
 [Roadmap](../PLAN.md) · [Testing strategy](../TEST_PLAN.md) · [README](../../README.md)
 
@@ -58,16 +58,36 @@ room creation, unique IDs, lookup, duplicates, invalid names, name length,
 case sensitivity, and deterministic listing. It is registered in the default
 CTest suite with `phase8;unit` labels and the shared timeout.
 
-Tests were written before the implementation, but the attempted build stopped
-before configuration because the agent's CMake tool had no active configure
-preset. A meaningful red/green run has therefore not been verified. Static
-editor diagnostics and whitespace checks passed; compilation and test execution
-remain pending.
+The registry test passed on 2026-11-28 after a fresh terminal configuration and
+full build using the `automated-tests` preset. The earlier editor-tool attempt
+never reached configuration, so it did not establish a red step for creation.
 
 The registry is not wired into the running server yet. Clients still share
 one session; no room commands, membership, or routing behavior are available.
-Next is membership and its protocol, followed by switching and text/media
-isolation with real-socket tests. Do not treat this increment as completed rooms.
+Next is the membership protocol and server/client integration, followed by
+text/media isolation with real-socket tests. Do not treat this increment as
+completed rooms.
+
+### Membership component — 8.2/8.3 foundation
+
+[The membership test](../../tests/unit/phase8_room_membership_test.cpp) now
+specifies idempotent join, room-scoped sorted participant lists, switching,
+invalid-destination rollback, leave cleanup, rejoining, empty-room reuse, and
+snapshot ownership and stability. Membership is held in one map keyed by
+participant ID, so each participant belongs to at most one room and returned
+lists are sorted. Invalid joins leave existing membership unchanged. `leave`
+provides cleanup for a future disconnect handler; it is not wired into one yet.
+
+The test is registered as `phase8_room_membership_test` with the usual unit/phase
+labels and timeout. On 2026-11-28, the compiling stubs failed at the first valid
+join assertion, `rooms.join(10, general->id)`. After implementing membership,
+both Phase 8 tests passed. The full build and all 34 default automated tests
+passed using `cmake --preset automated-tests`,
+`cmake --build --preset automated-tests --parallel 4`, and
+`ctest --preset automated-tests`. CTest required execution outside the agent
+sandbox because the sandbox denied `io_uring` and local socket operations.
+No client/server protocol changes are included; notifications, disconnect
+integration, and cross-room delivery tests remain pending.
 
 ## Completion criteria
 
