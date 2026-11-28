@@ -61,8 +61,8 @@ namespace client {
 
     void VideoClient::stop() {
         running = false;
-        if (impl != nullptr) impl->capture.stop();
         if (captureThread.joinable()) captureThread.join();
+        if (impl != nullptr) impl->capture.stop();
         if (socketFd >= 0) {
             ::close(socketFd);
             socketFd = -1;

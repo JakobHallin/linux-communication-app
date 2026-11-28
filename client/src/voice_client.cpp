@@ -139,12 +139,13 @@ namespace client {
         if (!impl) return;
         impl->running = false;
         running = false;
+        if (impl->captureThread.joinable()) impl->captureThread.join();
+        if (impl->playbackThread.joinable()) impl->playbackThread.join();
         if (socketFd >= 0) {
             ::close(socketFd);
             socketFd = -1;
         }
-        if (impl->captureThread.joinable()) impl->captureThread.join();
-        if (impl->playbackThread.joinable()) impl->playbackThread.join();
+        boundPort = 0;
     }
 
     void VoiceClient::setMuted(bool muted) { impl->muted = muted; }

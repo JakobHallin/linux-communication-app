@@ -1,6 +1,6 @@
 # Phase 8 — Multiple Rooms
 
-**Version:** 0.8 · **Status:** In progress — text/media room isolation implemented; automatic media restart pending · **Prerequisite:** Phase 7
+**Version:** 0.8 · **Status:** In progress — text/media room isolation implemented; five-client acceptance pending · **Prerequisite:** Phase 7
 
 [Roadmap](../PLAN.md) · [Testing strategy](../TEST_PLAN.md) · [README](../../README.md)
 
@@ -175,8 +175,7 @@ Successful joins to a different room and leaves now revoke both media
 registrations under the relay lock before acknowledgement. Invalid destinations
 and same-room joins preserve registrations. Protocol clients register again in
 the destination room; the terminal client stops capture when it receives a
-successful membership change and requires reconnecting to resume media.
-Automatic restart is not yet implemented.
+successful membership change. The subsequent client increment below adds restart.
 
 The expanded real-socket tests first failed at the previous `MEDIA_ACTIVE`
 response. They now check revoked old-room sending and receiving, registration
@@ -184,7 +183,7 @@ in the destination, leave revocation, and return to the original room. On 2026-1
 39 automated tests passed again. The client also compiled with voice and
 Wayland screen sharing enabled. Hardware capture was not tested.
 
-Still pending: automatic media restart after switching, automatic participant-change
+Still pending: automatic participant-change
 notifications, and the five-client multi-room/container acceptance scenario.
 
 ## Completion criteria
@@ -194,3 +193,32 @@ notifications, and the five-client multi-room/container acceptance scenario.
 - Abrupt disconnects remove clients from every relevant membership.
 - Two or more rooms work concurrently in the same container.
 - All earlier regression tests pass.
+
+### Automatic client media restart
+
+After a successful room change, the client joins its old capture/playback workers,
+opens fresh UDP endpoints, registers them, and activates media using the returned
+room identity. Leaving stops media until a subsequent join. Same-room and failed
+joins preserve current media. Control commands wait for the transition, and chat
+received while waiting for registration is displayed. Registration failures leave
+the affected stream stopped and report an error; switching rooms retries it.
+Screen sharing may require renewed portal consent when capture restarts.
+
+The voice CLI regression initially timed out waiting for re-registration, before
+implementation. The harness was then replaced with C++ as requested. The C++ test
+launches the real voice-enabled client with `--voice none none`, tests switch,
+same-room join, failed join, leave/rejoin, and interleaved chat. It passed without
+physical devices. It is registered with CTest when `ENABLE_LIVE_AUDIO_CLIENT=ON`.
+The default build also builds the harness, allowing this terminal command:
+
+```bash
+./build-tests/phase8_voice_switch_test ./build-phase8-media/communication_client
+```
+
+Voice, webcam, and Wayland restart code compiled in the enabled client build.
+Physical playback/capture and portal restart behavior remain manual checks.
+
+On 2026-11-28, configuration and the full default build succeeded, all 39 default
+CTest tests passed, and the additional C++ voice-switch executable passed against
+the voice/Wayland-enabled client. Its first sandbox run could not create a TCP
+listener; the successful run used execution outside the sandbox.

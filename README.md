@@ -14,7 +14,7 @@ Video viewing currently uses a separate receiver piped to `ffplay`.
 | Voice | Optional ALSA/Opus capture and playback, mute, and synthetic automated tests; local live checks documented, physical LAN verification optional, unverified |
 | Webcam | V4L2/MJPEG sender and separate receiver; automated protocol/transport tests and documented local live checks |
 | Screen sharing | Optional Wayland Portal/PipeWire capture and MJPEG encoding; synthetic tests and desktop capture checks documented in [Phase 7](docs/phases/PHASE_07.md) |
-| Rooms and persistence | Text rooms support create/list/join/leave, participant views, and isolated chat with automated socket tests; room-scoped media registration and forwarding; media switch revocation implemented; automatic media restart and persistence not implemented |
+| Rooms and persistence | Text rooms support create/list/join/leave, participant views, and isolated chat with automated socket tests; room-scoped media registration and forwarding; media switch revocation implemented; automatic media restart implemented; persistence not implemented |
 
 The phase documents describe development history and acceptance results.
 Those records do not replace running the tests on your current checkout.
@@ -46,10 +46,10 @@ participant's room. Create a room with `/create gaming`, read its ID with
 
 `--room ID` also works with `--screen-share`. Without it, startup uses `general`.
 An invalid or missing room stops startup before media registration. Switching or leaving revokes existing media registrations before acknowledgement.
-The terminal client stops capture after a successful room change; reconnect with
-`--room ID` to resume media. Protocol clients can register media again after joining. Registration without room
-membership is rejected (`ROOM_ERROR MEDIA_UNAVAILABLE`). Automatic media restart after switching
-and participant-change notifications are still planned.
+The terminal client stops old capture workers, registers in the destination room,
+and restarts enabled media after a successful join. Leaving keeps media stopped
+until another join. Same-room joins and failed joins preserve media. Registration without room
+membership is rejected (`ROOM_ERROR MEDIA_UNAVAILABLE`). Automatic participant-change notifications are still planned.
 
 The server checks registered UDP source IP/port as well as session and sender
 IDs, including each video/screen fragment before reassembly. This is endpoint
@@ -292,7 +292,7 @@ or planned for later.
 | [Phase 5 — Group voice](docs/phases/PHASE_05.md) | ALSA/Opus audio, mute, and UDP relay | Implemented; physical LAN verification optional, unverified |
 | [Phase 6 — Webcam video](docs/phases/PHASE_06.md) | V4L2/MJPEG capture, relay, and separate viewer | Implemented; local live checks documented |
 | [Phase 7 — Screen sharing](docs/phases/PHASE_07.md) | Wayland Portal/PipeWire capture and screen streaming | Implemented; desktop capture checks documented |
-| [Phase 8 — Multiple rooms](docs/phases/PHASE_08.md) | Room membership and communication isolation | In progress; text/media room isolation implemented; automatic media restart pending |
+| [Phase 8 — Multiple rooms](docs/phases/PHASE_08.md) | Room membership and communication isolation | In progress; text/media room isolation implemented; five-client acceptance pending |
 | [Phase 9 — SQLite persistence](docs/phases/PHASE_09.md) | Optional persistent storage | Planned; optional |
 
 ## Development status

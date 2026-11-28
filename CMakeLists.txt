@@ -178,6 +178,14 @@ target_link_libraries(communication_server PRIVATE
 )
 
 if(BUILD_TESTING)
+    add_executable(phase8_voice_switch_test tests/integration/phase8_voice_switch_test.cpp)
+    target_include_directories(phase8_voice_switch_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/server/src)
+    if(ENABLE_LIVE_AUDIO_CLIENT)
+        add_dependencies(phase8_voice_switch_test communication_client)
+        add_test(NAME phase8_voice_switch_test
+            COMMAND phase8_voice_switch_test $<TARGET_FILE:communication_client>)
+        set_tests_properties(phase8_voice_switch_test PROPERTIES LABELS "phase8;integration")
+    endif()
     add_executable(phase8_room_startup_test
         tests/integration/phase8_room_startup_test.cpp
         server/src/http_tcpServer.cpp

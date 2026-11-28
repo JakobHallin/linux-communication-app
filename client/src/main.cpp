@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <iostream>
 #include <memory>
 #include <mutex>
@@ -198,6 +199,8 @@ int main(int argc, char** argv) {
     }
 #endif
     std::mutex mediaMutex;
+    std::condition_variable transitionDone;
+    bool transitionPending = false;
     auto currentRoom = initialRoom.value_or(1);
     const auto pauseMedia = [&] {
 #ifdef ENABLE_LIVE_AUDIO_CLIENT
@@ -207,9 +210,57 @@ int main(int argc, char** argv) {
 #ifdef ENABLE_WAYLAND_SCREEN_CAPTURE
         if (screenVideo) screenVideo->stop();
 #endif
-        if (voiceEnabled || videoEnabled || screenShareEnabled) {
-            std::cout << "Media stopped after room change. Reconnect with --room ID to resume.\n";
+    };
+    // Only the receiver reads control frames after startup. Hold mediaMutex
+    // during transitions so commands cannot overtake re-registration.
+    const auto restartMedia = [&] {
+        const auto awaitReady = [&](const std::string& expected) -> std::optional<client::VoiceReady> {
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+            while (std::chrono::steady_clock::now() < deadline) {
+                const auto response = textClient.receiveLine(250);
+                if (!response) continue;
+                std::cout << *response << '\n';
+                if (response->starts_with("ROOM_ERROR ")) return std::nullopt;
+                std::istringstream fields(*response);
+                std::string command;
+                std::uint32_t room = 0, sender = 0, port = 0;
+                if (fields >> command >> room >> sender >> port && command == expected &&
+                    room == currentRoom && sender != 0 && port > 0 && port <= UINT16_MAX) {
+                    return client::VoiceReady{room, sender, static_cast<std::uint16_t>(port)};
+                }
+            }
+            return std::nullopt;
+        };
+#ifdef ENABLE_LIVE_AUDIO_CLIENT
+        if (voice) {
+            const auto ready = voice->start() && textClient.sendVoicePort(voice->localPort())
+                ? awaitReady("VOICE_READY") : std::nullopt;
+            if (ready) {
+                voice->setMediaPort(ready->mediaPort);
+                voice->setIdentity(ready->sessionId, ready->senderId);
+                voice->activate();
+            } else {
+                voice->stop();
+                std::cerr << "Voice restart failed; switch rooms to retry.\n";
+            }
         }
+#endif
+        const auto restartVideo = [&](auto& source) {
+            if (!source) return;
+            const auto ready = source->start() && textClient.sendVideoPort(source->localPort())
+                ? awaitReady("VIDEO_READY") : std::nullopt;
+            if (ready) {
+                source->setMediaPort(ready->mediaPort);
+                source->setIdentity(ready->sessionId, ready->senderId);
+                if (source->activate()) return;
+            }
+            source->stop();
+            std::cerr << "Video restart failed; switch rooms to retry.\n";
+        };
+        restartVideo(video);
+#ifdef ENABLE_WAYLAND_SCREEN_CAPTURE
+        restartVideo(screenVideo);
+#endif
     };
     std::atomic_bool running{true};
     std::thread receiver([&] {
@@ -227,7 +278,13 @@ int main(int argc, char** argv) {
                     if (response >> command >> destination && destination != currentRoom) {
                         pauseMedia();
                         currentRoom = destination;
+                        restartMedia();
                     }
+                }
+                if (*line == "ROOM_LEFT" || line->starts_with("ROOM_JOINED ") ||
+                    line->starts_with("ROOM_ERROR ")) {
+                    transitionPending = false;
+                    transitionDone.notify_all();
                 }
                 std::cout << *line << '\n';
             }
@@ -239,10 +296,19 @@ int main(int argc, char** argv) {
     bool voiceMuted = false;
 #endif
     while (std::getline(std::cin, line) && line != "/quit") {
+        std::unique_lock commandLock(mediaMutex);
+        if (!transitionDone.wait_for(commandLock, std::chrono::seconds(10),
+                                     [&] { return !transitionPending; })) {
+            std::cerr << "Room transition timed out.\n";
+            break;
+        }
         bool roomCommand = true;
         bool sent = false;
         if (line == "/rooms") sent = textClient.listRooms();
-        else if (line == "/leave") sent = textClient.leaveRoom();
+        else if (line == "/leave") {
+            sent = textClient.leaveRoom();
+            transitionPending = sent;
+        }
         else if (line == "/who") sent = textClient.listParticipants();
         else if (line == "/create" || line.starts_with("/create ")) {
             const auto command = room::parseCommand("ROOM_CREATE " +
@@ -260,6 +326,7 @@ int main(int argc, char** argv) {
                 continue;
             }
             sent = textClient.joinRoom(command->id);
+            transitionPending = sent;
         } else roomCommand = false;
         if (roomCommand) {
             if (!sent) {
@@ -270,7 +337,6 @@ int main(int argc, char** argv) {
         }
 #ifdef ENABLE_LIVE_AUDIO_CLIENT
         if (line == "/mute" && voice) {
-            std::lock_guard lock(mediaMutex);
             voiceMuted = !voiceMuted;
             voice->setMuted(voiceMuted);
             std::cout << (voiceMuted ? "Microphone muted.\n" : "Microphone unmuted.\n");
