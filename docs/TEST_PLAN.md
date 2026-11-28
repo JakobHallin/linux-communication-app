@@ -117,7 +117,8 @@ test infrastructure is not a meaningful failing behavior test.
 - **Phase 9 (optional):** isolated SQLite tests for persistence and failures.
 
 These categories follow the roadmap. Phases 1–7 now have implemented tests;
-rooms and persistence remain planned. See the root README for current feature
+the first room-registry unit test is added but unverified, while room membership,
+routing, and persistence remain planned. See the root README for current feature
 status. Keep tests for existing guarantees as features evolve, and update
 assertions when an earlier protocol is deliberately replaced.
 

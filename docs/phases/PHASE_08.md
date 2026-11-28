@@ -1,6 +1,6 @@
 # Phase 8 — Multiple Rooms
 
-**Version:** 0.8 · **Status:** Planned · **Prerequisite:** Phase 7
+**Version:** 0.8 · **Status:** In progress — registry added, unverified · **Prerequisite:** Phase 7
 
 [Roadmap](../PLAN.md) · [Testing strategy](../TEST_PLAN.md) · [README](../../README.md)
 
@@ -43,6 +43,31 @@ flowchart TB
 | Room and isolation tests | `tests/unit/`, `tests/integration/` |
 
 Add room management to the existing server; do not create a new server per room.
+
+## Current increment — 8.1
+
+[RoomManager](../../server/src/room_manager.h) and its implementation provide
+in-memory creation, name/ID lookup, and a list ordered by stable numeric IDs.
+Every registry starts with `general` at ID `1`. Names are case-sensitive,
+1–32 ASCII letters, digits, underscores, or hyphens. Duplicate or invalid
+creations leave the registry unchanged. IDs are stable within a registry's
+lifetime; persistence is not implemented.
+
+[The unit test](../../tests/unit/phase8_room_manager_test.cpp) covers default
+room creation, unique IDs, lookup, duplicates, invalid names, name length,
+case sensitivity, and deterministic listing. It is registered in the default
+CTest suite with `phase8;unit` labels and the shared timeout.
+
+Tests were written before the implementation, but the attempted build stopped
+before configuration because the agent's CMake tool had no active configure
+preset. A meaningful red/green run has therefore not been verified. Static
+editor diagnostics and whitespace checks passed; compilation and test execution
+remain pending.
+
+The registry is not wired into the running server yet. Clients still share
+one session; no room commands, membership, or routing behavior are available.
+Next is membership and its protocol, followed by switching and text/media
+isolation with real-socket tests. Do not treat this increment as completed rooms.
 
 ## Completion criteria
 

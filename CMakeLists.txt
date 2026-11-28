@@ -175,6 +175,16 @@ target_link_libraries(communication_server PRIVATE
 )
 
 if(BUILD_TESTING)
+    add_executable(phase8_room_manager_test
+        tests/unit/phase8_room_manager_test.cpp
+        server/src/room_manager.cpp
+    )
+    target_include_directories(phase8_room_manager_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/server/src
+    )
+    add_test(NAME phase8_room_manager_test COMMAND phase8_room_manager_test)
+    set_tests_properties(phase8_room_manager_test PROPERTIES LABELS "phase8;unit")
+
     add_executable(phase1_connection_test
         tests/integration/phase1_connection_test.cpp
         server/src/http_tcpServer.cpp

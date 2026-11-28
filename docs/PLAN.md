@@ -38,7 +38,7 @@ connection and delivery acceptance tests.
 | 5 — Group voice | Verify group voice on one computer using localhost tests, separate-IP synthetic traffic, and native audio | Implemented; consolidated local checklist pending; virtual-network scenario verified |
 | 6 — Webcam video | Share webcam streams alongside voice and text | Complete |
 | 7 — Screen sharing | Share a desktop or supported application window | Complete |
-| 8 — Multiple rooms | Isolate text and media among independently managed rooms | Planned |
+| 8 — Multiple rooms | Isolate text and media among independently managed rooms | In progress; registry added, unverified; membership and routing pending |
 | 9 — Persistence | Add SQLite only if retained data is wanted | Optional |
 
 Later phases describe the intended direction, not completed functionality.
