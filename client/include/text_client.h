@@ -34,6 +34,11 @@ namespace client {
         std::optional<VideoReady> registerVideo(std::uint16_t port,
                                                 int timeoutMilliseconds);
         bool sendMessage(const std::string& message);
+        bool listRooms();
+        bool createRoom(const std::string& name);
+        bool joinRoom(std::uint32_t roomId);
+        bool leaveRoom();
+        bool listParticipants();
         std::optional<std::string> receiveLine(int timeoutMilliseconds);
         void close();
 

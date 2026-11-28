@@ -14,7 +14,7 @@ Video viewing currently uses a separate receiver piped to `ffplay`.
 | Voice | Optional ALSA/Opus capture and playback, mute, and synthetic automated tests; local live checks documented, physical LAN verification optional, unverified |
 | Webcam | V4L2/MJPEG sender and separate receiver; automated protocol/transport tests and documented local live checks |
 | Screen sharing | Optional Wayland Portal/PipeWire capture and MJPEG encoding; synthetic tests and desktop capture checks documented in [Phase 7](docs/phases/PHASE_07.md) |
-| Rooms and persistence | Room registry and membership unit-tested; room commands/routing and persistence not implemented; clients still share one session |
+| Rooms and persistence | Text rooms support create/list/join/leave, participant views, and isolated chat with automated socket tests; media remains in general; persistence not implemented |
 
 The phase documents describe development history and acceptance results.
 Those records do not replace running the tests on your current checkout.
@@ -26,6 +26,20 @@ checklist is still pending. Normal automated tests use localhost sockets. An opt
 scenario passed a Docker bridge run with synthetic audio and no container
 audio devices. Physical LAN testing is optional and is not a prerequisite for
 starting rooms. The manual hardware check needs only native clients.
+
+## Text rooms
+
+New connections join `general` (room `1`). Use `/rooms` to list room IDs,
+`/create gaming` to create a room, and `/join 2` to enter it. Creating a room
+does not move you into it. `/who` lists participants in your current room;
+`/leave` removes your membership until you join again. Chat is delivered only
+to other participants in the same room. Failed joins preserve your current room.
+
+Voice, webcam, and screen sharing currently remain in `general`. A client
+with registered media cannot leave or switch rooms (`ROOM_ERROR MEDIA_ACTIVE`);
+reconnect without media options to use text rooms. Media registration outside
+`general` is rejected (`ROOM_ERROR MEDIA_UNAVAILABLE`). Media room switching
+and automatic participant-change notifications are still planned.
 
 ## Architecture at a glance
 
@@ -263,7 +277,7 @@ or planned for later.
 | [Phase 5 — Group voice](docs/phases/PHASE_05.md) | ALSA/Opus audio, mute, and UDP relay | Implemented; physical LAN verification optional, unverified |
 | [Phase 6 — Webcam video](docs/phases/PHASE_06.md) | V4L2/MJPEG capture, relay, and separate viewer | Implemented; local live checks documented |
 | [Phase 7 — Screen sharing](docs/phases/PHASE_07.md) | Wayland Portal/PipeWire capture and screen streaming | Implemented; desktop capture checks documented |
-| [Phase 8 — Multiple rooms](docs/phases/PHASE_08.md) | Room membership and communication isolation | In progress; registry and membership unit-tested, integration pending |
+| [Phase 8 — Multiple rooms](docs/phases/PHASE_08.md) | Room membership and communication isolation | In progress; text rooms integrated and tested; media rooms pending |
 | [Phase 9 — SQLite persistence](docs/phases/PHASE_09.md) | Optional persistent storage | Planned; optional |
 
 ## Development status

@@ -14,6 +14,8 @@
 
 #include "audio_udp_transport.h"
 #include "video_udp_transport.h"
+#include "room_manager.h"
+#include "room_protocol.h"
 
 struct io_uring;
 
@@ -43,6 +45,7 @@ namespace http {
         void closeConnection(int socket);
         bool handleReceived(Connection& connection, std::size_t size);
         bool processFrame(Connection& connection, const std::string& frame);
+        void processRoomCommand(Connection& connection, const room::Command& command);
         void enqueueMessage(Connection& connection, std::string message);
         void broadcast(const Connection& sender, const std::string& message);
         void processCompletion(Operation* operation, int result);
@@ -57,6 +60,7 @@ namespace http {
         io_uring* ring = nullptr;
         std::unordered_map<int, std::unique_ptr<Connection>> connections;
         std::unordered_set<Operation*> pendingOperations;
+        RoomManager rooms;
         mutable std::mutex connectionsMutex;
         media::AudioUdpTransport audioTransport;
         media::VideoUdpTransport videoTransport;

@@ -1,4 +1,5 @@
 #include "text_client.h"
+#include "room_protocol.h"
 #include "video_client.h"
 #ifdef ENABLE_WAYLAND_SCREEN_CAPTURE
 #include "screen_video_client.h"
@@ -66,7 +67,8 @@ int main(int argc, char** argv) {
     }
 
     std::cout << *welcome << '\n'
-              << "Connected. Type messages; use /quit to disconnect.\n";
+              << "Connected to general. Type messages; use /quit to disconnect.\n"
+              << "Rooms: /rooms, /create NAME, /join ID, /leave, /who.\n";
 #ifdef ENABLE_LIVE_AUDIO_CLIENT
     std::unique_ptr<client::VoiceClient> voice;
     if (voiceEnabled) {
@@ -173,6 +175,35 @@ int main(int argc, char** argv) {
     bool voiceMuted = false;
 #endif
     while (std::getline(std::cin, line) && line != "/quit") {
+        bool roomCommand = true;
+        bool sent = false;
+        if (line == "/rooms") sent = textClient.listRooms();
+        else if (line == "/leave") sent = textClient.leaveRoom();
+        else if (line == "/who") sent = textClient.listParticipants();
+        else if (line == "/create" || line.starts_with("/create ")) {
+            const auto command = room::parseCommand("ROOM_CREATE " +
+                (line.size() > 8 ? line.substr(8) : std::string{}));
+            if (!command) {
+                std::cerr << "Usage: /create NAME (1-32 letters, digits, _ or -)\n";
+                continue;
+            }
+            sent = textClient.createRoom(command->name);
+        } else if (line == "/join" || line.starts_with("/join ")) {
+            const auto command = room::parseCommand("ROOM_JOIN " +
+                (line.size() > 6 ? line.substr(6) : std::string{}));
+            if (!command) {
+                std::cerr << "Usage: /join ID (a positive room number from /rooms)\n";
+                continue;
+            }
+            sent = textClient.joinRoom(command->id);
+        } else roomCommand = false;
+        if (roomCommand) {
+            if (!sent) {
+                std::cerr << "Failed to send room command\n";
+                break;
+            }
+            continue;
+        }
 #ifdef ENABLE_LIVE_AUDIO_CLIENT
         if (line == "/mute" && voice) {
             voiceMuted = !voiceMuted;

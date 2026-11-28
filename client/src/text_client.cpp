@@ -1,4 +1,5 @@
 #include "text_client.h"
+#include "room_protocol.h"
 
 #include <arpa/inet.h>
 #include <poll.h>
@@ -89,6 +90,20 @@ namespace client {
     bool TextClient::sendMessage(const std::string& message) {
         return sendLine("MSG " + message);
     }
+
+    bool TextClient::listRooms() { return sendLine("ROOMS"); }
+
+    bool TextClient::createRoom(const std::string& name) {
+        const std::string command = "ROOM_CREATE " + name;
+        return room::parseCommand(command).has_value() && sendLine(command);
+    }
+
+    bool TextClient::joinRoom(std::uint32_t roomId) {
+        return roomId != 0 && sendLine("ROOM_JOIN " + std::to_string(roomId));
+    }
+
+    bool TextClient::leaveRoom() { return sendLine("ROOM_LEAVE"); }
+    bool TextClient::listParticipants() { return sendLine("ROOM_PARTICIPANTS"); }
 
     bool TextClient::sendLine(const std::string& line) {
         if (socketFd < 0) return false;

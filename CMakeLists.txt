@@ -48,6 +48,8 @@ target_include_directories(phase5_network_peer PRIVATE
 target_link_libraries(phase5_network_peer PRIVATE ${OPUS_LIBRARY})
 endif()
 
+add_library(room_registry STATIC server/src/room_manager.cpp)
+
 add_library(audio_transport STATIC
     common/src/audio_packet.cpp
     common/src/audio_session.cpp
@@ -171,10 +173,51 @@ target_include_directories(communication_client PRIVATE
 target_link_libraries(communication_server PRIVATE
     Threads::Threads
     ${LIBURING_LIBRARY}
+    room_registry
     audio_transport
 )
 
 if(BUILD_TESTING)
+    add_executable(phase8_room_client_test
+        tests/integration/phase8_room_client_test.cpp
+        client/src/text_client.cpp
+        server/src/http_tcpServer.cpp
+        server/src/chat_protocol.cpp
+        common/src/video_udp_transport.cpp
+        common/src/video_frame.cpp
+    )
+    target_include_directories(phase8_room_client_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/client/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/server/src
+        ${LIBURING_INCLUDE_DIR}
+    )
+    target_link_libraries(phase8_room_client_test PRIVATE
+        Threads::Threads ${LIBURING_LIBRARY} audio_transport room_registry
+    )
+    add_test(NAME phase8_room_client_test COMMAND phase8_room_client_test)
+    set_tests_properties(phase8_room_client_test PROPERTIES LABELS "phase8;integration")
+
+    add_executable(phase8_room_protocol_test tests/unit/phase8_room_protocol_test.cpp)
+    add_test(NAME phase8_room_protocol_test COMMAND phase8_room_protocol_test)
+    set_tests_properties(phase8_room_protocol_test PROPERTIES LABELS "phase8;unit")
+
+    add_executable(phase8_room_commands_test
+        tests/integration/phase8_room_commands_test.cpp
+        server/src/http_tcpServer.cpp
+        server/src/chat_protocol.cpp
+        common/src/video_udp_transport.cpp
+        common/src/video_frame.cpp
+    )
+    target_include_directories(phase8_room_commands_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/server/src
+        ${LIBURING_INCLUDE_DIR}
+    )
+    target_link_libraries(phase8_room_commands_test PRIVATE
+        Threads::Threads ${LIBURING_LIBRARY} audio_transport room_registry
+    )
+    add_test(NAME phase8_room_commands_test COMMAND phase8_room_commands_test)
+    set_tests_properties(phase8_room_commands_test PROPERTIES LABELS "phase8;integration")
+
     add_executable(phase8_room_membership_test
         tests/unit/phase8_room_membership_test.cpp
         server/src/room_manager.cpp
@@ -209,6 +252,7 @@ if(BUILD_TESTING)
     target_link_libraries(phase1_connection_test PRIVATE
         Threads::Threads
         ${LIBURING_LIBRARY}
+        room_registry
         audio_transport
     )
     add_test(NAME phase1_connection_test COMMAND phase1_connection_test)
@@ -228,6 +272,7 @@ if(BUILD_TESTING)
     target_link_libraries(phase2_io_uring_test PRIVATE
         Threads::Threads
         ${LIBURING_LIBRARY}
+        room_registry
         audio_transport
     )
     add_test(NAME phase2_io_uring_test COMMAND phase2_io_uring_test)
@@ -334,6 +379,7 @@ if(BUILD_TESTING)
     target_link_libraries(phase5_voice_registration_integration_test PRIVATE
         Threads::Threads
         ${LIBURING_LIBRARY}
+        room_registry
         audio_transport
     )
     add_test(NAME phase5_voice_registration_integration_test
@@ -357,6 +403,7 @@ if(BUILD_TESTING)
     target_link_libraries(phase5_unified_text_client_test PRIVATE
         Threads::Threads
         ${LIBURING_LIBRARY}
+        room_registry
         audio_transport
     )
     add_test(NAME phase5_unified_text_client_test COMMAND phase5_unified_text_client_test)
@@ -454,6 +501,7 @@ if(BUILD_TESTING)
     target_link_libraries(phase6_video_registration_integration_test PRIVATE
         Threads::Threads
         ${LIBURING_LIBRARY}
+        room_registry
         audio_transport
     )
     add_test(NAME phase6_video_registration_integration_test
@@ -478,6 +526,7 @@ if(BUILD_TESTING)
     target_link_libraries(phase7_screen_share_integration_test PRIVATE
         Threads::Threads
         ${LIBURING_LIBRARY}
+        room_registry
         audio_transport
         screen_frame_encoder
     )
@@ -592,6 +641,7 @@ if(BUILD_TESTING)
     target_link_libraries(phase3_handshake_test PRIVATE
         Threads::Threads
         ${LIBURING_LIBRARY}
+        room_registry
         audio_transport
     )
     add_test(NAME phase3_handshake_test COMMAND phase3_handshake_test)
@@ -611,6 +661,7 @@ if(BUILD_TESTING)
     target_link_libraries(phase3_message_relay_test PRIVATE
         Threads::Threads
         ${LIBURING_LIBRARY}
+        room_registry
         audio_transport
     )
     add_test(NAME phase3_message_relay_test COMMAND phase3_message_relay_test)
@@ -630,6 +681,7 @@ if(BUILD_TESTING)
     target_link_libraries(phase3_order_disconnect_test PRIVATE
         Threads::Threads
         ${LIBURING_LIBRARY}
+        room_registry
         audio_transport
     )
     add_test(NAME phase3_order_disconnect_test COMMAND phase3_order_disconnect_test)
@@ -649,6 +701,7 @@ if(BUILD_TESTING)
     target_link_libraries(phase3_invalid_input_test PRIVATE
         Threads::Threads
         ${LIBURING_LIBRARY}
+        room_registry
         audio_transport
     )
     add_test(NAME phase3_invalid_input_test COMMAND phase3_invalid_input_test)
@@ -668,6 +721,7 @@ if(BUILD_TESTING)
     target_link_libraries(phase3_slow_client_test PRIVATE
         Threads::Threads
         ${LIBURING_LIBRARY}
+        room_registry
         audio_transport
     )
     add_test(NAME phase3_slow_client_test COMMAND phase3_slow_client_test)
@@ -687,6 +741,7 @@ if(BUILD_TESTING)
     target_link_libraries(phase4_multi_client_test PRIVATE
         Threads::Threads
         ${LIBURING_LIBRARY}
+        room_registry
         audio_transport
     )
     add_test(NAME phase4_multi_client_test COMMAND phase4_multi_client_test)

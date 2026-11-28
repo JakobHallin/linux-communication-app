@@ -347,13 +347,25 @@ namespace http {
                 return false;
             }
             connection.name = std::move(name);
+            if (!rooms.join(connection.senderId, 1)) return false;
             connection.identified = true;
             enqueueMessage(connection, "WELCOME " + connection.name + "\n");
             return true;
         }
 
+        if (frame.starts_with("ROOM")) {
+            const auto command = room::parseCommand(frame);
+            if (command) processRoomCommand(connection, *command);
+            else enqueueMessage(connection, "ROOM_ERROR INVALID_COMMAND\n");
+            return true;
+        }
+
         if (frame.rfind("MSG ", 0) != 0 || frame.size() == 4) {
             if (const auto voicePort = parseVoicePort(frame); voicePort.has_value()) {
+                if (rooms.roomOf(connection.senderId) != 1) {
+                    enqueueMessage(connection, "ROOM_ERROR MEDIA_UNAVAILABLE\n");
+                    return true;
+                }
                 sockaddr_in endpoint = connection.peerAddress;
                 endpoint.sin_port = htons(*voicePort);
                 std::uint16_t mediaPort = 0;
@@ -371,6 +383,10 @@ namespace http {
                 return true;
             }
             if (const auto videoPort = parseVideoPort(frame); videoPort.has_value()) {
+                if (rooms.roomOf(connection.senderId) != 1) {
+                    enqueueMessage(connection, "ROOM_ERROR MEDIA_UNAVAILABLE\n");
+                    return true;
+                }
                 sockaddr_in endpoint = connection.peerAddress;
                 endpoint.sin_port = htons(*videoPort);
                 std::uint16_t mediaPort = 0;
@@ -389,9 +405,73 @@ namespace http {
             }
             return false;
         }
+        if (!rooms.roomOf(connection.senderId)) {
+            enqueueMessage(connection, "ROOM_ERROR NOT_IN_ROOM\n");
+            return true;
+        }
         broadcast(connection, "FROM " + connection.name + " " +
                               frame.substr(4) + "\n");
         return true;
+    }
+
+    void TcpServer::processRoomCommand(Connection& connection, const room::Command& command) {
+        switch (command.type) {
+        case room::CommandType::List:
+            for (const auto& listed : rooms.list()) {
+                enqueueMessage(connection, "ROOM " + std::to_string(listed.id) + " " + listed.name + "\n");
+            }
+            enqueueMessage(connection, "ROOMS_END\n");
+            break;
+        case room::CommandType::Create: {
+            const auto created = rooms.create(command.name);
+            if (created) {
+                enqueueMessage(connection, "ROOM_CREATED " + std::to_string(created->id) +
+                                          " " + created->name + "\n");
+            } else enqueueMessage(connection, "ROOM_ERROR CREATE_FAILED\n");
+            break;
+        }
+        case room::CommandType::Join: {
+            const auto destination = rooms.find(command.id);
+            if (!destination) {
+                enqueueMessage(connection, "ROOM_ERROR NOT_FOUND\n");
+            } else if ((connection.voiceRegistered || connection.videoRegistered) &&
+                       rooms.roomOf(connection.senderId) != command.id) {
+                enqueueMessage(connection, "ROOM_ERROR MEDIA_ACTIVE\n");
+            } else if (rooms.join(connection.senderId, command.id)) {
+                enqueueMessage(connection, "ROOM_JOINED " + std::to_string(destination->id) +
+                                          " " + destination->name + "\n");
+            }
+            break;
+        }
+        case room::CommandType::Leave:
+            if (connection.voiceRegistered || connection.videoRegistered) {
+                enqueueMessage(connection, "ROOM_ERROR MEDIA_ACTIVE\n");
+            } else {
+                rooms.leave(connection.senderId);
+                enqueueMessage(connection, "ROOM_LEFT\n");
+            }
+            break;
+        case room::CommandType::Participants: {
+            const auto current = rooms.roomOf(connection.senderId);
+            if (!current) {
+                enqueueMessage(connection, "ROOM_ERROR NOT_IN_ROOM\n");
+                break;
+            }
+            // Snapshot before enqueueing: a slow recipient can be disconnected
+            // by enqueueMessage, which mutates the connection registry.
+            std::map<std::uint32_t, std::string> names;
+            for (const auto& [socket, peer] : connections) {
+                if (peer->identified && !peer->closing && rooms.roomOf(peer->senderId) == current) {
+                    names.emplace(peer->senderId, peer->name);
+                }
+            }
+            for (const auto& [id, name] : names) {
+                enqueueMessage(connection, "PARTICIPANT " + std::to_string(id) + " " + name + "\n");
+            }
+            enqueueMessage(connection, "PARTICIPANTS_END " + std::to_string(*current) + "\n");
+            break;
+        }
+        }
     }
 
     void TcpServer::enqueueMessage(Connection& connection, std::string message) {
@@ -415,7 +495,8 @@ namespace http {
             std::lock_guard lock(connectionsMutex);
             for (const auto& [socket, connection] : connections) {
                 if (socket != sender.socket && connection->identified &&
-                    !connection->closing) {
+                    !connection->closing &&
+                    rooms.roomOf(connection->senderId) == rooms.roomOf(sender.senderId)) {
                     recipients.push_back(connection.get());
                 }
             }
@@ -432,6 +513,7 @@ namespace http {
             return;
         }
         Connection& client = *connection->second;
+        rooms.leave(client.senderId);
         if (client.voiceRegistered) {
             std::lock_guard audioLock(audioMutex);
             audioTransport.unregisterSender(client.sessionId, client.senderId);
@@ -471,6 +553,7 @@ namespace http {
         {
             std::lock_guard lock(connectionsMutex);
             for (const auto& [socket, connection] : connections) {
+                rooms.leave(connection->senderId);
                 if (connection->voiceRegistered) {
                     std::lock_guard audioLock(audioMutex);
                     audioTransport.unregisterSender(connection->sessionId,
