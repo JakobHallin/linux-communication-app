@@ -39,6 +39,7 @@ namespace client {
         bool joinRoom(std::uint32_t roomId);
         bool leaveRoom();
         bool listParticipants();
+        bool watchRoom(bool enabled);
         std::optional<std::string> receiveLine(int timeoutMilliseconds);
         void close();
 

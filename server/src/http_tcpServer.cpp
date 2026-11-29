@@ -34,6 +34,7 @@ namespace http {
         std::deque<std::string> outgoing;
         std::size_t outgoingBytes = 0;
         bool identified = false;
+        bool watchingRoom = false;
         bool voiceRegistered = false;
         bool videoRegistered = false;
         std::size_t sendOffset = 0;
@@ -350,6 +351,7 @@ namespace http {
             if (!rooms.join(connection.senderId, 1)) return false;
             connection.identified = true;
             enqueueMessage(connection, "WELCOME " + connection.name + "\n");
+            notifyRoom(1, connection.senderId, connection.name, "JOINED");
             return true;
         }
 
@@ -420,6 +422,14 @@ namespace http {
 
     void TcpServer::processRoomCommand(Connection& connection, const room::Command& command) {
         switch (command.type) {
+        case room::CommandType::Watch:
+            connection.watchingRoom = true;
+            enqueueMessage(connection, "ROOM_WATCHING\n");
+            break;
+        case room::CommandType::Unwatch:
+            connection.watchingRoom = false;
+            enqueueMessage(connection, "ROOM_UNWATCHED\n");
+            break;
         case room::CommandType::List:
             for (const auto& listed : rooms.list()) {
                 enqueueMessage(connection, "ROOM " + std::to_string(listed.id) + " " + listed.name + "\n");
@@ -439,18 +449,26 @@ namespace http {
             if (!destination) {
                 enqueueMessage(connection, "ROOM_ERROR NOT_FOUND\n");
             } else {
+                const auto previous = rooms.roomOf(connection.senderId);
                 if (rooms.roomOf(connection.senderId) != command.id) revokeMedia(connection);
                 rooms.join(connection.senderId, command.id);
                 enqueueMessage(connection, "ROOM_JOINED " + std::to_string(destination->id) +
                                           " " + destination->name + "\n");
+                if (previous != command.id) {
+                    if (previous) notifyRoom(*previous, connection.senderId, connection.name, "LEFT");
+                    if (!connection.closing) notifyRoom(command.id, connection.senderId, connection.name, "JOINED");
+                }
             }
             break;
         }
-        case room::CommandType::Leave:
+        case room::CommandType::Leave: {
+            const auto previous = rooms.roomOf(connection.senderId);
             revokeMedia(connection);
             rooms.leave(connection.senderId);
             enqueueMessage(connection, "ROOM_LEFT\n");
+            if (previous) notifyRoom(*previous, connection.senderId, connection.name, "LEFT");
             break;
+        }
         case room::CommandType::Participants: {
             const auto current = rooms.roomOf(connection.senderId);
             if (!current) {
@@ -471,6 +489,24 @@ namespace http {
             enqueueMessage(connection, "PARTICIPANTS_END " + std::to_string(*current) + "\n");
             break;
         }
+        }
+    }
+
+    void TcpServer::notifyRoom(std::uint32_t roomId, std::uint32_t participantId,
+                              const std::string& name, const std::string& event) {
+        const auto message = "ROOM_EVENT " + std::to_string(roomId) + " " + event + " " +
+                             std::to_string(participantId) + " " + name + "\n";
+        // Use descriptor snapshots and relookup: enqueueing may disconnect a slow
+        // watcher, recursively notify peers, and erase connections.
+        std::vector<int> recipients;
+        for (const auto& [socket, peer] : connections) {
+            if (!peer->closing && peer->watchingRoom && peer->senderId != participantId &&
+                rooms.roomOf(peer->senderId) == roomId) recipients.push_back(socket);
+        }
+        for (const auto socket : recipients) {
+            const auto peer = connections.find(socket);
+            if (peer != connections.end() && !peer->second->closing)
+                enqueueMessage(*peer->second, message);
         }
     }
 
@@ -504,29 +540,34 @@ namespace http {
     }
 
     void TcpServer::broadcast(const Connection& sender, const std::string& message) {
-        std::vector<Connection*> recipients;
+        std::vector<int> recipients;
         {
             std::lock_guard lock(connectionsMutex);
             for (const auto& [socket, connection] : connections) {
                 if (socket != sender.socket && connection->identified &&
                     !connection->closing &&
                     rooms.roomOf(connection->senderId) == rooms.roomOf(sender.senderId)) {
-                    recipients.push_back(connection.get());
+                    recipients.push_back(socket);
                 }
             }
         }
-        for (Connection* recipient : recipients) {
-            enqueueMessage(*recipient, message);
+        for (const auto socket : recipients) {
+            const auto recipient = connections.find(socket);
+            if (recipient != connections.end() && !recipient->second->closing)
+                enqueueMessage(*recipient->second, message);
         }
     }
 
     void TcpServer::closeConnection(int socket) {
-        std::lock_guard lock(connectionsMutex);
+        std::unique_lock lock(connectionsMutex);
         auto connection = connections.find(socket);
         if (connection == connections.end()) {
             return;
         }
         Connection& client = *connection->second;
+        const auto previous = rooms.roomOf(client.senderId);
+        const auto participantId = client.senderId;
+        const auto name = client.name;
         rooms.leave(client.senderId);
         if (client.voiceRegistered) {
             std::lock_guard audioLock(audioMutex);
@@ -548,6 +589,8 @@ namespace http {
                       << connections.size() - 1 << '\n';
             connections.erase(connection);
         }
+        lock.unlock();
+        if (previous) notifyRoom(*previous, participantId, name, "LEFT");
     }
 
     void TcpServer::closeServer() {

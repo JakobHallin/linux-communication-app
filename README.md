@@ -49,7 +49,9 @@ An invalid or missing room stops startup before media registration. Switching or
 The terminal client stops old capture workers, registers in the destination room,
 and restarts enabled media after a successful join. Leaving keeps media stopped
 until another join. Same-room joins and failed joins preserve media. Registration without room
-membership is rejected (`ROOM_ERROR MEDIA_UNAVAILABLE`). Automatic participant-change notifications are still planned.
+membership is rejected (`ROOM_ERROR MEDIA_UNAVAILABLE`). Use `/watch` to receive automatic join/leave events for other participants in
+your current room; `/unwatch` disables them. `/who` provides a full snapshot.
+Events are opt-in and follow you when you switch rooms.
 
 The server checks registered UDP source IP/port as well as session and sender
 IDs, including each video/screen fragment before reassembly. This is endpoint
@@ -292,7 +294,7 @@ or planned for later.
 | [Phase 5 — Group voice](docs/phases/PHASE_05.md) | ALSA/Opus audio, mute, and UDP relay | Implemented; physical LAN verification optional, unverified |
 | [Phase 6 — Webcam video](docs/phases/PHASE_06.md) | V4L2/MJPEG capture, relay, and separate viewer | Implemented; local live checks documented |
 | [Phase 7 — Screen sharing](docs/phases/PHASE_07.md) | Wayland Portal/PipeWire capture and screen streaming | Implemented; desktop capture checks documented |
-| [Phase 8 — Multiple rooms](docs/phases/PHASE_08.md) | Room membership and communication isolation | In progress; text/media room isolation implemented; five-client acceptance pending |
+| [Phase 8 — Multiple rooms](docs/phases/PHASE_08.md) | Room membership and communication isolation | Implemented; automated and container acceptance verified; hardware checks remain |
 | [Phase 9 — SQLite persistence](docs/phases/PHASE_09.md) | Optional persistent storage | Planned; optional |
 
 ## Development status
@@ -304,7 +306,7 @@ or planned for later.
 - [ ] Phase 5 — Group voice (earlier local two-client demo verified; consolidated local checklist pending; separate-IP scenario verified; physical LAN optional and unverified)
 - [x] Phase 6 — Webcam video (V4L2/MJPEG capture, authorized UDP relay, live viewer, and voice/text coexistence verified locally with headphones)
 - [x] Phase 7 — Wayland screen sharing (implemented; synthetic tests and desktop capture results documented in the phase guide)
-- [ ] Phase 8 — Multiple rooms
+- [x] Phase 8 — Multiple rooms (automated and container acceptance verified)
 - [ ] Phase 9 — Optional SQLite persistence
 
 **Workflow:** use TDD for each behavior: write a meaningful failing test,

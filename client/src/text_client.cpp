@@ -104,6 +104,9 @@ namespace client {
 
     bool TextClient::leaveRoom() { return sendLine("ROOM_LEAVE"); }
     bool TextClient::listParticipants() { return sendLine("ROOM_PARTICIPANTS"); }
+    bool TextClient::watchRoom(bool enabled) {
+        return sendLine(enabled ? "ROOM_WATCH" : "ROOM_UNWATCH");
+    }
 
     bool TextClient::sendLine(const std::string& line) {
         if (socketFd < 0) return false;

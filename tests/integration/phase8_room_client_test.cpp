@@ -18,6 +18,10 @@ int main() {
         test::require(!alice.listRooms(), "Disconnected client must reject commands");
         test::require(alice.connectToServer() && alice.sendName("Alice"), "Connect Alice");
         expect(alice, "WELCOME Alice");
+        test::require(alice.watchRoom(true), "Subscribe to membership events");
+        expect(alice, "ROOM_WATCHING");
+        test::require(alice.watchRoom(false), "Unsubscribe from membership events");
+        expect(alice, "ROOM_UNWATCHED");
         test::require(alice.listRooms(), "Send room list command");
         expect(alice, "ROOM 1 general");
         expect(alice, "ROOMS_END");

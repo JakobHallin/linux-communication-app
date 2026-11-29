@@ -44,6 +44,8 @@ namespace http {
         int queueSend(Connection& connection);
         void closeConnection(int socket);
         void revokeMedia(Connection& connection);
+        void notifyRoom(std::uint32_t roomId, std::uint32_t participantId,
+                        const std::string& name, const std::string& event);
         bool handleReceived(Connection& connection, std::size_t size);
         bool processFrame(Connection& connection, const std::string& frame);
         void processRoomCommand(Connection& connection, const room::Command& command);

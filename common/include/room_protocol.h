@@ -7,7 +7,7 @@
 #include <string_view>
 
 namespace room {
-    enum class CommandType { List, Create, Join, Leave, Participants };
+    enum class CommandType { List, Create, Join, Leave, Participants, Watch, Unwatch };
 
     struct Command {
         CommandType type;
@@ -18,6 +18,8 @@ namespace room {
     // Complete frames without a trailing newline. Invalid commands are rejected.
     inline std::optional<Command> parseCommand(std::string_view frame) {
         if (frame == "ROOMS") return Command{CommandType::List, {}};
+        if (frame == "ROOM_WATCH") return Command{CommandType::Watch, {}};
+        if (frame == "ROOM_UNWATCH") return Command{CommandType::Unwatch, {}};
         if (frame == "ROOM_LEAVE") return Command{CommandType::Leave, {}};
         if (frame == "ROOM_PARTICIPANTS") return Command{CommandType::Participants, {}};
         constexpr std::string_view createPrefix = "ROOM_CREATE ";

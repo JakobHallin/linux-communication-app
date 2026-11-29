@@ -1,6 +1,6 @@
 # Phase 8 — Multiple Rooms
 
-**Version:** 0.8 · **Status:** In progress — text/media room isolation implemented; five-client acceptance pending · **Prerequisite:** Phase 7
+**Version:** 0.8 · **Status:** Implemented — automated and container acceptance verified; hardware checks remain · **Prerequisite:** Phase 7
 
 [Roadmap](../PLAN.md) · [Testing strategy](../TEST_PLAN.md) · [README](../../README.md)
 
@@ -92,7 +92,8 @@ That component increment has since been extended by the following integration.
 The shared [room protocol](../../common/include/room_protocol.h) validates
 complete newline-delimited commands. `NAME`/`WELCOME` remains unchanged, and
 the server joins each identified connection to `general`. Responses are sent
-to the requester; participant lists are refreshed explicitly with `/who`.
+to the requester; `/who` refreshes participant lists and `/watch` subscribes
+to subsequent membership changes.
 
 | Terminal command | TCP frame | Successful response |
 | --- | --- | --- |
@@ -115,10 +116,10 @@ failed creation, `NOT_FOUND` for missing destinations, and `NOT_IN_ROOM` for
 chat or participant requests after leaving. IDs must be positive unsigned
 32-bit decimal integers. Room names follow the registry's ASCII rules.
 
-The original text-room increment limited media registration to `general`;
-the 8.5 increment below extends it to all existing rooms. The original text increment rejected switching/leaving with active media;
-the switch revocation increment below replaces that restriction. That original restriction has been superseded by explicit revocation on room changes. Reconnect with `--room ID` to start media in another room. These restrictions also apply to screen sharing,
-which uses video registration.
+The original text-room increment restricted media to general and rejected
+switches while media was active. The later increments below replace those
+restrictions with room-scoped registration, revocation, and client restart.
+Screen sharing uses video registration.
 
 On 2026-11-28, new protocol and real-socket tests failed first at `ROOMS`
 parsing/handling. After server implementation they passed; the client API test
@@ -183,8 +184,8 @@ in the destination, leave revocation, and return to the original room. On 2026-1
 39 automated tests passed again. The client also compiled with voice and
 Wayland screen sharing enabled. Hardware capture was not tested.
 
-Still pending: automatic participant-change
-notifications, and the five-client multi-room/container acceptance scenario.
+The subsequent increments below complete notifications and five-client acceptance.
+Physical-device restart checks remain manual.
 
 ## Completion criteria
 
@@ -243,4 +244,29 @@ docker run --rm --network none --security-opt seccomp=./docker/seccomp-io-uring.
 ```
 
 The image build initially failed because `.dockerignore` excluded automated test
-sources; the context now includes them. Container execution is pending.
+sources; the context now includes them. The Docker build and isolated container execution passed on 2026-11-28.
+The container run verifies the pre-notification increment `e38605c`.
+
+### Membership notifications
+
+`/watch` sends `ROOM_WATCH` and receives `ROOM_WATCHING`; `/unwatch` sends
+`ROOM_UNWATCH` and receives `ROOM_UNWATCHED`. A subscribed connection receives
+`ROOM_EVENT <room-id> JOINED|LEFT <participant-id> <name>` for other participants
+in its current room. Events cover handshakes, switching, leaving, and abrupt
+disconnects. Same-room joins, invalid joins, repeated leaves, and activity in
+other rooms produce no event. Subscription follows the connection's current
+membership and resets on reconnect. Use `/who` for an initial/full snapshot.
+
+The C++ integration test first failed at `ROOM_WATCH` with `INVALID_COMMAND`.
+After implementation it passed join/leave/switch/disconnect, room isolation,
+idempotency, malformed commands, unsubscribe, and resubscribe checks. The client
+API and protocol tests cover subscription commands. Event delivery snapshots
+recipients; chat delivery now also relooks up recipients after slow-client
+cleanup so notification-triggered disconnections cannot leave stale pointers.
+
+Final verification on 2026-11-29: the full default build and all **41 default
+CTest tests passed**, the C++ voice-switch regression passed against the enabled
+client build, and the rebuilt `room-acceptance` image passed its isolated
+five-client/two-room scenario with the notification code included. The automated
+Phase 8 implementation is complete. Physical audio/video/screen restart and
+sustained-load acceptance are not established by these synthetic checks.

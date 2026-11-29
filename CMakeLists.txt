@@ -178,6 +178,18 @@ target_link_libraries(communication_server PRIVATE
 )
 
 if(BUILD_TESTING)
+    add_executable(phase8_room_events_test
+        tests/integration/phase8_room_events_test.cpp
+        server/src/http_tcpServer.cpp
+        server/src/chat_protocol.cpp
+        common/src/video_udp_transport.cpp
+        common/src/video_frame.cpp)
+    target_include_directories(phase8_room_events_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/server/src ${LIBURING_INCLUDE_DIR})
+    target_link_libraries(phase8_room_events_test PRIVATE
+        Threads::Threads ${LIBURING_LIBRARY} audio_transport room_registry)
+    add_test(NAME phase8_room_events_test COMMAND phase8_room_events_test)
+    set_tests_properties(phase8_room_events_test PROPERTIES LABELS "phase8;integration")
     add_executable(phase8_five_client_test
         tests/integration/phase8_five_client_test.cpp
         client/src/text_client.cpp

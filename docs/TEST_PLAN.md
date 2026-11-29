@@ -124,8 +124,9 @@ fragmented screen-sized payloads, rejection of forged room/sender identities,
 fragment injection, registration without membership, and disconnect revocation.
 A separate CLI test checks `--room ID`, malformed/missing rooms, and default
 startup. These use synthetic media; hardware capture quality is not established.
-Five-client room acceptance, automatic participant
-notifications, and persistence remain planned. See the root README for current feature
+Five-client room acceptance and opt-in membership notifications are now covered.
+The five-client scenario also passed in an isolated container. Persistence remains
+optional and unimplemented. See the root README for current feature
 status. Keep tests for existing guarantees as features evolve, and update
 assertions when an earlier protocol is deliberately replaced.
 

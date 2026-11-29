@@ -13,6 +13,10 @@ int main() {
     TEST_CHECK(room::parseCommand("ROOM_JOIN 1")->id == 1);
     TEST_CHECK(room::parseCommand("ROOM_LEAVE")->type == room::CommandType::Leave);
     TEST_CHECK(room::parseCommand("ROOM_PARTICIPANTS")->type == room::CommandType::Participants);
+    TEST_CHECK(room::parseCommand("ROOM_WATCH")->type == room::CommandType::Watch);
+    TEST_CHECK(room::parseCommand("ROOM_UNWATCH")->type == room::CommandType::Unwatch);
+    TEST_CHECK(!room::parseCommand("ROOM_WATCH extra"));
+    TEST_CHECK(!room::parseCommand("ROOM_UNWATCH extra"));
     TEST_CHECK(room::parseCommand("ROOM_CREATE " + std::string(32, 'a')));
     TEST_CHECK(!room::parseCommand("ROOM_CREATE " + std::string(33, 'a')));
     for (const auto* invalid : {"", "MSG hello", "ROOM", "ROOMS extra", "ROOM_LEAVE 1",

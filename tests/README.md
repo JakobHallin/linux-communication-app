@@ -148,3 +148,20 @@ fixed sleeps, and include the scenario step in failure messages. A receive
 timeout applies to the whole line rather than restarting for every byte.
 
 The [testing plan](../docs/TEST_PLAN.md) describes coverage and manual acceptance.
+
+## Five-client room acceptance
+
+`phase8_five_client_test` is part of default CTest. It keeps five connections in
+two rooms and checks text, audio, webcam, and fragmented screen-sized frames,
+then repeats after switching and reconnecting. It drains each publication and
+does not establish UDP burst capacity or sustained media performance.
+
+To run the same server/client scenario inside one isolated Linux container:
+
+```bash
+docker build --target room-acceptance -t communication-room-acceptance .
+docker run --rm --network none --security-opt seccomp=./docker/seccomp-io-uring.json communication-room-acceptance
+```
+
+No host ports or hardware devices are exposed. This verifies in-container room
+behavior, separately from the Phase 5 bridge scenario and physical LAN checks.

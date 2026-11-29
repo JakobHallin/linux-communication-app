@@ -106,7 +106,7 @@ int main(int argc, char** argv) {
         std::cout << "Connected to general.\n";
     }
     std::cout << "Type messages; use /quit to disconnect.\n"
-              << "Rooms: /rooms, /create NAME, /join ID, /leave, /who.\n";
+              << "Rooms: /rooms, /create NAME, /join ID, /leave, /who, /watch, /unwatch.\n";
 #ifdef ENABLE_LIVE_AUDIO_CLIENT
     std::unique_ptr<client::VoiceClient> voice;
     if (voiceEnabled) {
@@ -305,6 +305,8 @@ int main(int argc, char** argv) {
         bool roomCommand = true;
         bool sent = false;
         if (line == "/rooms") sent = textClient.listRooms();
+        else if (line == "/watch") sent = textClient.watchRoom(true);
+        else if (line == "/unwatch") sent = textClient.watchRoom(false);
         else if (line == "/leave") {
             sent = textClient.leaveRoom();
             transitionPending = sent;
