@@ -7,12 +7,31 @@
 #include <unistd.h>
 
 #include <string>
-#include <sstream>
+#include <charconv>
 #include <cerrno>
 #include <chrono>
 #include <utility>
 
 namespace client {
+    std::optional<VoiceReady> parseMediaReady(std::string_view frame,
+                                             std::string_view expectedCommand) {
+        if (!frame.starts_with(expectedCommand) || frame.size() <= expectedCommand.size() ||
+            frame[expectedCommand.size()] != ' ') return std::nullopt;
+        frame.remove_prefix(expectedCommand.size() + 1);
+        std::uint32_t fields[3]{};
+        for (unsigned index = 0; index < 3; ++index) {
+            const auto separator = frame.find(' ');
+            if ((index < 2) != (separator != std::string_view::npos)) return std::nullopt;
+            const auto token = frame.substr(0, separator);
+            const auto parsed = std::from_chars(token.data(), token.data() + token.size(), fields[index]);
+            if (parsed.ec != std::errc{} || parsed.ptr != token.data() + token.size() || fields[index] == 0)
+                return std::nullopt;
+            if (index < 2) frame.remove_prefix(separator + 1);
+        }
+        if (fields[2] > UINT16_MAX) return std::nullopt;
+        return VoiceReady{fields[0], fields[1], static_cast<std::uint16_t>(fields[2])};
+    }
+
     TextClient::TextClient(std::string serverHost, std::uint16_t serverPort)
         : host(std::move(serverHost)), port(serverPort) {}
 
@@ -45,23 +64,8 @@ namespace client {
 
     std::optional<VoiceReady> TextClient::registerVoice(
         std::uint16_t voicePort, int timeoutMilliseconds) {
-        if (!sendVoicePort(voicePort)) return std::nullopt;
-        const auto response = receiveLine(timeoutMilliseconds);
-        if (!response.has_value()) return std::nullopt;
-
-        std::istringstream stream(*response);
-        std::string command;
-        unsigned int session = 0;
-        unsigned int sender = 0;
-        unsigned int mediaPort = 0;
-        if (!(stream >> command >> session >> sender >> mediaPort) ||
-            command != "VOICE_READY" || session > UINT32_MAX ||
-            sender > UINT32_MAX || mediaPort == 0 || mediaPort > UINT16_MAX) {
-            return std::nullopt;
-        }
-        return VoiceReady{static_cast<std::uint32_t>(session),
-                          static_cast<std::uint32_t>(sender),
-                          static_cast<std::uint16_t>(mediaPort)};
+        if (timeoutMilliseconds < 0 || !sendVoicePort(voicePort)) return std::nullopt;
+        return awaitMediaReady("VOICE_READY", timeoutMilliseconds);
     }
 
     bool TextClient::sendVideoPort(std::uint16_t videoPort) {
@@ -71,23 +75,10 @@ namespace client {
 
     std::optional<VideoReady> TextClient::registerVideo(
         std::uint16_t videoPort, int timeoutMilliseconds) {
-        if (!sendVideoPort(videoPort)) return std::nullopt;
-        const auto response = receiveLine(timeoutMilliseconds);
-        if (!response.has_value()) return std::nullopt;
-
-        std::istringstream stream(*response);
-        std::string command;
-        unsigned int session = 0;
-        unsigned int sender = 0;
-        unsigned int mediaPort = 0;
-        if (!(stream >> command >> session >> sender >> mediaPort) ||
-            command != "VIDEO_READY" || session > UINT32_MAX ||
-            sender > UINT32_MAX || mediaPort == 0 || mediaPort > UINT16_MAX) {
-            return std::nullopt;
-        }
-        return VideoReady{static_cast<std::uint32_t>(session),
-                          static_cast<std::uint32_t>(sender),
-                          static_cast<std::uint16_t>(mediaPort)};
+        if (timeoutMilliseconds < 0 || !sendVideoPort(videoPort)) return std::nullopt;
+        const auto ready = awaitMediaReady("VIDEO_READY", timeoutMilliseconds);
+        if (!ready) return std::nullopt;
+        return VideoReady{ready->sessionId, ready->senderId, ready->mediaPort};
     }
 
     bool TextClient::sendMessage(const std::string& message) {
@@ -126,6 +117,38 @@ namespace client {
 
     std::optional<std::string> TextClient::receiveLine(int timeoutMilliseconds) {
         if (socketFd < 0 || timeoutMilliseconds < 0) return std::nullopt;
+        if (!deferredLines.empty()) {
+            auto line = std::move(deferredLines.front());
+            deferredLines.pop_front();
+            return line;
+        }
+        return receiveSocketLine(timeoutMilliseconds);
+    }
+
+    std::optional<VoiceReady> TextClient::awaitMediaReady(std::string_view command,
+                                                        int timeoutMilliseconds) {
+        const auto deadline = std::chrono::steady_clock::now() +
+                              std::chrono::milliseconds(timeoutMilliseconds);
+        while (true) {
+            int remaining = 0;
+            if (timeoutMilliseconds > 0) {
+                const auto now = std::chrono::steady_clock::now();
+                if (now >= deadline) return std::nullopt;
+                remaining = static_cast<int>(std::chrono::ceil<std::chrono::milliseconds>(deadline - now).count());
+            }
+            // Do not re-read deferred events while waiting for a control reply.
+            auto response = receiveSocketLine(remaining);
+            if (!response) return std::nullopt;
+            if (response->starts_with("FROM ") || response->starts_with("ROOM_EVENT ")) {
+                deferredLines.push_back(std::move(*response));
+                continue;
+            }
+            return parseMediaReady(*response, command);
+        }
+    }
+
+    std::optional<std::string> TextClient::receiveSocketLine(int timeoutMilliseconds) {
+        if (socketFd < 0 || timeoutMilliseconds < 0) return std::nullopt;
         const auto deadline = std::chrono::steady_clock::now() +
                               std::chrono::milliseconds(timeoutMilliseconds);
         while (true) {
@@ -154,6 +177,7 @@ namespace client {
 
     void TextClient::close() {
         partialLine.clear();
+        deferredLines.clear();
         if (socketFd >= 0) {
             shutdown(socketFd, SHUT_RDWR);
             ::close(socketFd);

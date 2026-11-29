@@ -221,13 +221,9 @@ int main(int argc, char** argv) {
                 if (!response) continue;
                 std::cout << *response << '\n';
                 if (response->starts_with("ROOM_ERROR ")) return std::nullopt;
-                std::istringstream fields(*response);
-                std::string command;
-                std::uint32_t room = 0, sender = 0, port = 0;
-                if (fields >> command >> room >> sender >> port && command == expected &&
-                    room == currentRoom && sender != 0 && port > 0 && port <= UINT16_MAX) {
-                    return client::VoiceReady{room, sender, static_cast<std::uint16_t>(port)};
-                }
+                const auto ready = client::parseMediaReady(*response, expected);
+                if (ready && ready->sessionId == currentRoom) return ready;
+                if (response->starts_with(expected)) return std::nullopt;
             }
             return std::nullopt;
         };

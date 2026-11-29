@@ -286,3 +286,25 @@ passed. Fresh configuration, the full default build, and all **43 default tests*
 passed. The voice/Wayland-enabled client build and C++ voice-switch regression
 also passed. These checks did not exercise physical devices or rebuild the
 previously verified container image.
+
+### Media registration with asynchronous traffic
+
+The C++ registration regressions first failed when chat preceded `VOICE_READY`,
+when a reply used session ID zero, and when chat caused an immediate failure
+instead of waiting for the registration deadline. Registration now retains
+`FROM` and `ROOM_EVENT` frames in arrival order for later `receiveLine` calls,
+reads the control reply directly from the socket, and uses a single deadline
+across intervening frames. Deferred data is also retained on registration errors
+or timeout and cleared when the connection closes.
+
+Startup and room-switch restart share strict media-reply parsing: three positive
+unsigned decimal fields, 32-bit IDs, a 1–65535 port, and no extra fields or signs.
+The tests exercise both voice and video replies, valid boundary values, malformed
+fields, successive registrations with queued events, server errors, timeout,
+ordered delivery, and reconnect cleanup. Registration requires sole ownership of
+the receive stream until it returns, as before.
+
+On 2026-11-29, fresh configuration and the full default build succeeded; all
+**46 default CTest tests passed**. The voice/Wayland-enabled client built and the
+C++ voice-switch regression passed with the shared strict parser. Physical-device
+and container checks were not rerun for this client-only reliability increment.

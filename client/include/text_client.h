@@ -2,8 +2,10 @@
 #define INCLUDE_TEXT_CLIENT_H
 
 #include <cstdint>
+#include <deque>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace client {
     struct VoiceReady {
@@ -18,6 +20,9 @@ namespace client {
         std::uint16_t mediaPort;
     };
 
+    std::optional<VoiceReady> parseMediaReady(std::string_view frame,
+                                             std::string_view expectedCommand);
+
     class TextClient {
     public:
         TextClient(std::string host, std::uint16_t port);
@@ -28,6 +33,8 @@ namespace client {
         bool connectToServer();
         bool sendName(const std::string& name);
         bool sendVoicePort(std::uint16_t port);
+        // Registration owns the receive stream until completion. Interleaved
+        // chat/events are retained for subsequent receiveLine calls.
         std::optional<VoiceReady> registerVoice(std::uint16_t port,
                                                 int timeoutMilliseconds);
         bool sendVideoPort(std::uint16_t port);
@@ -48,11 +55,14 @@ namespace client {
 
     private:
         bool sendLine(const std::string& line);
+        std::optional<std::string> receiveSocketLine(int timeoutMilliseconds);
+        std::optional<VoiceReady> awaitMediaReady(std::string_view command, int timeoutMilliseconds);
 
         std::string host;
         std::uint16_t port;
         int socketFd = -1;
         std::string partialLine;
+        std::deque<std::string> deferredLines;
     };
 }
 

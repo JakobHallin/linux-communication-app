@@ -226,3 +226,8 @@ timeouts, coalesced/empty/CRLF frames, zero and negative timeouts, EOF, and
 reconnect buffer cleanup. `phase8_client_deadline_test` uses a controlled byte
 trickle to verify one timeout per call rather than per byte. Both use real local
 TCP sockets and C++ test code; no external server or hardware is required.
+
+The `phase8_client_registration*` cases add interleaved chat/membership events,
+strict voice/video READY validation, and a single registration deadline. They
+use a C++ local socket peer and retain deferred messages for the public receive
+API, including failure and reconnect cases.

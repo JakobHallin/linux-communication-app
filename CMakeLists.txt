@@ -178,6 +178,16 @@ target_link_libraries(communication_server PRIVATE
 )
 
 if(BUILD_TESTING)
+    add_executable(phase8_client_registration_test
+        tests/integration/phase8_client_registration_test.cpp client/src/text_client.cpp)
+    target_include_directories(phase8_client_registration_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/client/include ${CMAKE_CURRENT_SOURCE_DIR}/server/src)
+    target_link_libraries(phase8_client_registration_test PRIVATE Threads::Threads)
+    add_test(NAME phase8_client_registration_test COMMAND phase8_client_registration_test)
+    add_test(NAME phase8_client_registration_invalid_test COMMAND phase8_client_registration_test invalid)
+    add_test(NAME phase8_client_registration_deadline_test COMMAND phase8_client_registration_test deadline)
+    set_tests_properties(phase8_client_registration_test phase8_client_registration_invalid_test
+        phase8_client_registration_deadline_test PROPERTIES LABELS "phase8;integration")
     add_executable(phase8_client_stream_test
         tests/integration/phase8_client_stream_test.cpp client/src/text_client.cpp)
     target_include_directories(phase8_client_stream_test PRIVATE
