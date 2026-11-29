@@ -213,3 +213,16 @@ For the initial server, forward encoded streams rather than mixing audio on the 
 - Only valid group participants receive voice packets.
 - Automated audio/transport tests pass; physical audio devices are checked manually.
 - All earlier regression tests remain green.
+
+## Audio transport restart regression
+
+Two C++ socket regressions added on 2026-11-29 first failed because closing and
+reopening the audio transport retained sender authorization and recipient
+endpoints. Closing now clears both registries. The tests separately check that
+old senders are rejected and that registering a sender again does not restore
+old recipients. Both scenarios also verify that fresh participant registration
+restores receive/forward delivery; repeated close calls remain safe.
+
+Verification on 2026-11-29: configured the automated-tests preset, completed the
+full default build, and passed all **53 CTest tests**. These checks used local
+sockets and synthetic payloads; no audio hardware acceptance was performed.

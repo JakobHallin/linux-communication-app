@@ -5,6 +5,7 @@
 #include "../support/check.h"
 #include <iostream>
 #include <poll.h>
+#include <string>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -24,9 +25,56 @@ bool hasDatagram(int socketFd) {
     pollfd descriptor{socketFd, POLLIN, 0};
     return poll(&descriptor, 1, 100) > 0;
 }
+
+void restartScenario(const std::string& mode) {
+    media::AudioUdpTransport transport;
+    TEST_CHECK(transport.start());
+    const int sender = socket(AF_INET, SOCK_DGRAM, 0);
+    const int recipient = socket(AF_INET, SOCK_DGRAM, 0);
+    TEST_CHECK(sender >= 0 && recipient >= 0);
+    const auto senderEndpoint = bindReceiver(sender);
+    const auto recipientEndpoint = bindReceiver(recipient);
+    transport.registerParticipant(11, 22, senderEndpoint);
+    transport.registerParticipant(11, 33, recipientEndpoint);
+    const media::AudioPacket packet{11, 22, 0, {1, 2, 3}};
+    const auto bytes = media::serializeAudioPacket(packet);
+    transport.close();
+    transport.close(); // Teardown remains safe when repeated.
+    TEST_CHECK(transport.port() == 0);
+    TEST_CHECK(transport.start());
+    auto destination = senderEndpoint;
+    destination.sin_port = htons(transport.port());
+    if (mode == "authorization") {
+        TEST_CHECK(sendto(sender, bytes.data(), bytes.size(), 0,
+                         reinterpret_cast<sockaddr*>(&destination), sizeof(destination)) ==
+                   static_cast<ssize_t>(bytes.size()));
+        TEST_CHECK(!transport.receive(100));
+    } else {
+        transport.registerSender(11, 22);
+        TEST_CHECK(transport.forward(packet) == 0);
+        TEST_CHECK(!hasDatagram(recipient));
+    }
+    // New registrations must restore delivery after either restart scenario.
+    transport.registerParticipant(11, 22, senderEndpoint);
+    transport.registerParticipant(11, 33, recipientEndpoint);
+    TEST_CHECK(sendto(sender, bytes.data(), bytes.size(), 0,
+                     reinterpret_cast<sockaddr*>(&destination), sizeof(destination)) ==
+               static_cast<ssize_t>(bytes.size()));
+    const auto received = transport.receive(500);
+    TEST_CHECK(received && received->payload == packet.payload);
+    TEST_CHECK(transport.forward(*received) == 1);
+    TEST_CHECK(hasDatagram(recipient));
+    close(sender);
+    close(recipient);
+}
 }
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc > 1) {
+        restartScenario(argv[1]);
+        std::cout << "Audio restart lifecycle test passed\n";
+        return 0;
+    }
     media::AudioUdpTransport transport;
     TEST_CHECK(transport.start());
     TEST_CHECK(transport.port() != 0);

@@ -529,6 +529,10 @@ if(BUILD_TESTING)
     )
     add_test(NAME phase5_udp_transport_test COMMAND phase5_udp_transport_test)
     set_tests_properties(phase5_udp_transport_test PROPERTIES LABELS "phase5;integration")
+    foreach(scenario authorization endpoints)
+        add_test(NAME phase5_audio_restart_${scenario}_test COMMAND phase5_udp_transport_test ${scenario})
+        set_tests_properties(phase5_audio_restart_${scenario}_test PROPERTIES LABELS "phase5;integration")
+    endforeach()
 
     add_executable(phase5_voice_e2e_test
         tests/integration/phase5_voice_e2e_test.cpp

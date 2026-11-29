@@ -51,6 +51,8 @@ namespace media {
             socketFd = -1;
         }
         boundPort = 0;
+        sessions = AudioSessionRegistry{};
+        endpoints.clear();
     }
 
     std::uint16_t AudioUdpTransport::port() const { return boundPort; }
