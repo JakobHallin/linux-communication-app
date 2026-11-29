@@ -43,6 +43,7 @@ namespace media {
     public:
         std::optional<VideoFrame> accept(
             const std::vector<std::uint8_t>& datagram);
+        void discardSender(std::uint32_t sessionId, std::uint32_t senderId);
 
     private:
         struct Key {

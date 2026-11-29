@@ -150,6 +150,15 @@ namespace media {
         return VideoDatagramIdentity{read32(datagram, 6), read32(datagram, 10)};
     }
 
+    void VideoFrameReassembler::discardSender(std::uint32_t sessionId,
+                                               std::uint32_t senderId) {
+        for (auto it = pending.begin(); it != pending.end();) {
+            if (it->first.sessionId == sessionId && it->first.senderId == senderId)
+                it = pending.erase(it);
+            else ++it;
+        }
+    }
+
     std::size_t VideoFrameReassembler::KeyHash::operator()(const Key& key) const {
         std::size_t hash = key.sessionId;
         hash = hash * 31 + key.senderId;

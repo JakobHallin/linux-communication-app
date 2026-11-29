@@ -52,6 +52,9 @@ namespace media {
             socketFd = -1;
         }
         boundPort = 0;
+        senders.clear();
+        endpoints.clear();
+        reassembler = VideoFrameReassembler{};
     }
 
     std::uint16_t VideoUdpTransport::port() const { return boundPort; }
@@ -59,12 +62,24 @@ namespace media {
     void VideoUdpTransport::registerParticipant(
         std::uint32_t sessionId, std::uint32_t senderId,
         const sockaddr_in& endpoint) {
+        const auto session = endpoints.find(sessionId);
+        bool unchanged = false;
+        if (session != endpoints.end()) {
+            const auto previous = session->second.find(senderId);
+            unchanged = previous != session->second.end() &&
+                previous->second.sin_addr.s_addr == endpoint.sin_addr.s_addr &&
+                previous->second.sin_port == endpoint.sin_port;
+        }
+        // Restarted clients may reset frame sequence numbers. Old fragments
+        // must not contribute to frames from the new registration.
+        if (!unchanged) reassembler.discardSender(sessionId, senderId);
         senders[sessionId].insert(senderId);
         endpoints[sessionId][senderId] = endpoint;
     }
 
     void VideoUdpTransport::unregisterParticipant(
         std::uint32_t sessionId, std::uint32_t senderId) {
+        reassembler.discardSender(sessionId, senderId);
         const auto session = senders.find(sessionId);
         if (session != senders.end()) {
             session->second.erase(senderId);

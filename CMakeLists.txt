@@ -178,6 +178,13 @@ target_link_libraries(communication_server PRIVATE
 )
 
 if(BUILD_TESTING)
+    add_executable(phase8_video_restart_test tests/integration/phase8_video_restart_test.cpp
+        common/src/video_udp_transport.cpp common/src/video_frame.cpp)
+    target_include_directories(phase8_video_restart_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/server/src)
+    foreach(scenario revoke endpoint close repeat)
+        add_test(NAME phase8_video_restart_${scenario}_test COMMAND phase8_video_restart_test ${scenario})
+        set_tests_properties(phase8_video_restart_${scenario}_test PROPERTIES LABELS "phase8;integration")
+    endforeach()
     add_executable(phase8_viewer_room_test tests/integration/phase8_viewer_room_test.cpp)
     target_include_directories(phase8_viewer_room_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include ${CMAKE_CURRENT_SOURCE_DIR}/server/src)

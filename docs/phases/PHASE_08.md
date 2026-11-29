@@ -325,3 +325,22 @@ On 2026-11-29, the full default and voice/Wayland-enabled builds passed. All
 room selection, the real-client voice-switch regression, and the screen-client
 socket lifecycle check. No microphone, camera, speaker, or desktop capture was
 opened during these checks; real-device results remain pending in the checklist.
+
+### Video fragment cleanup across restarts
+
+The transport lifecycle regressions found that pending fragments survived sender
+revocation and UDP endpoint replacement, allowing a restarted sequence number to
+combine old and new payload bytes. Closing/reopening the video transport also
+retained old authorizations. Video teardown now clears authorization, endpoints,
+and reassembly state; revocation and endpoint replacement discard only that
+sender's pending frames. Identical registration preserves active assembly.
+
+The tests failed first on revocation, endpoint replacement, and close/reopen,
+while the unchanged-registration control passed. They also check that a second
+participant's incomplete frame survives another participant's restart. This
+addresses stored fragments, not delayed datagrams replayed with a reused sender
+identity and endpoint; the protocol does not have a separate stream generation.
+
+On 2026-11-29, configuration and the full default build with the automated-tests
+preset succeeded, followed by all **51 tests passing**, including the four new
+C++ lifecycle scenarios. Hardware acceptance remains pending.
