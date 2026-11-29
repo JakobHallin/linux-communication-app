@@ -231,3 +231,44 @@ The `phase8_client_registration*` cases add interleaved chat/membership events,
 strict voice/video READY validation, and a single registration deadline. They
 use a C++ local socket peer and retain deferred messages for the public receive
 API, including failure and reconnect cases.
+
+## Phase 8 real-device room acceptance
+
+Use the voice/Wayland-enabled build and headphones. Keep this checklist unchecked
+until someone has observed the result on the actual devices. Build and run the
+synthetic tests first:
+
+```bash
+cmake -S . -B build-phase8-media -DBUILD_TESTING=ON -DENABLE_LIVE_AUDIO_CLIENT=ON -DENABLE_WAYLAND_SCREEN_CAPTURE=ON
+cmake --build build-phase8-media --parallel 4
+ctest --test-dir build-phase8-media --output-on-failure
+```
+
+Start `./build-phase8-media/communication_server`, then start Alice with
+`--voice default none` and Bob with `--voice none default` using the same client
+commands as the Phase 5 checklist, substituting `build-phase8-media` as the build
+directory. Create `gaming` using `/create gaming` and confirm its ID with `/rooms`.
+
+- [ ] Speech reaches Bob in general; text and `/watch` events also work.
+- [ ] Alice switches to gaming; Bob in general no longer hears her.
+- [ ] Bob switches to gaming; speech resumes after registration.
+- [ ] Alice mutes, switches rooms, and Bob follows; mute remains active until toggled.
+- [ ] Alice leaves; capture stops. Rejoining resumes audio in the selected room.
+- [ ] Repeat with webcam capture and with screen sharing; accept portal prompts
+      when screen capture restarts. Viewers in the other room must receive no frames.
+- [ ] Disconnect/reconnect both clients, then quit; devices and processes are released.
+
+Record the source commit, date, devices, desktop/session type, and each observed
+result. This checklist is a procedure, not evidence of a hardware pass.
+
+For webcam/screen room checks, the receiving viewer can select an existing room
+before media registration. Replace `2` with the ID shown by `/rooms`:
+
+```bash
+./build-phase8-media/phase6_video_receive_smoke 127.0.0.1 8080 Viewer 0 --room 2 --stdout-mjpeg | ffplay -fflags nobuffer -f mjpeg -i -
+```
+
+Keep one viewer in general and another in gaming. Start the sender with `--video`
+or `--screen-share`, then switch it between rooms. Only the matching viewer
+should receive new frames; a stopped stream may leave the last image visible.
+The viewer prints room diagnostics to stderr so its MJPEG stdout stays usable.

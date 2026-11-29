@@ -308,3 +308,20 @@ On 2026-11-29, fresh configuration and the full default build succeeded; all
 **46 default CTest tests passed**. The voice/Wayland-enabled client built and the
 C++ voice-switch regression passed with the shared strict parser. Physical-device
 and container checks were not rerun for this client-only reliability increment.
+
+### Room-aware manual video viewer
+
+The manual `phase6_video_receive_smoke` viewer now accepts `--room ID` alongside
+`--stdout-mjpeg`. It waits for a successful room join before registering video,
+rejects invalid/missing rooms, and keeps room diagnostics off the MJPEG output.
+This enables real camera/screen acceptance checks outside general. The C++ test
+first failed because the viewer sent `VIDEO_PORT` instead of `ROOM_JOIN 2`; after
+implementation, existing-room and missing-room cases passed, including chat
+interleaved with the join acknowledgement. A sandbox-denied listener and an
+approval-review timeout preceded the actual red run; neither was a program bug.
+
+On 2026-11-29, the full default and voice/Wayland-enabled builds passed. All
+**47 default tests** and **49 enabled-feature tests** passed, including viewer
+room selection, the real-client voice-switch regression, and the screen-client
+socket lifecycle check. No microphone, camera, speaker, or desktop capture was
+opened during these checks; real-device results remain pending in the checklist.

@@ -1,5 +1,6 @@
 #include "text_client.h"
 #include "video_frame.h"
+#include "room_protocol.h"
 
 #include <arpa/inet.h>
 #include <poll.h>
@@ -17,7 +18,25 @@ int main(int argc, char** argv) {
     const auto port = argc > 2 ? static_cast<std::uint16_t>(std::stoul(argv[2])) : 8080;
     const std::string name = argc > 3 ? argv[3] : "Viewer";
     const int seconds = argc > 4 ? std::atoi(argv[4]) : 0;
-    const bool streamMjpeg = argc > 5 && std::string(argv[5]) == "--stdout-mjpeg";
+    bool streamMjpeg = false;
+    std::optional<std::uint32_t> requestedRoom;
+    for (int argument = 5; argument < argc; ++argument) {
+        const std::string option = argv[argument];
+        if (option == "--stdout-mjpeg") {
+            streamMjpeg = true;
+        } else if (option == "--room") {
+            const auto command = room::parseCommand("ROOM_JOIN " +
+                (argument + 1 < argc ? std::string(argv[++argument]) : std::string{}));
+            if (!command) {
+                std::cerr << "Usage: --room ID (a positive existing room number)\n";
+                return 1;
+            }
+            requestedRoom = command->id;
+        } else {
+            std::cerr << "Unknown viewer option: " << option << '\n';
+            return 1;
+        }
+    }
 
     client::TextClient textClient(host, port);
     if (!textClient.connectToServer() || !textClient.sendName(name)) {
@@ -28,6 +47,25 @@ int main(int argc, char** argv) {
     if (!welcome.has_value()) {
         std::cerr << "Viewer did not receive a welcome\n";
         return 1;
+    }
+
+    if (requestedRoom) {
+        if (!textClient.joinRoom(*requestedRoom)) return 1;
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        const auto expected = "ROOM_JOINED " + std::to_string(*requestedRoom) + " ";
+        bool joined = false;
+        while (std::chrono::steady_clock::now() < deadline) {
+            const auto response = textClient.receiveLine(250);
+            if (!response) continue;
+            // Keep stdout exclusively MJPEG when piping to a viewer.
+            std::cerr << *response << '\n';
+            if (response->starts_with(expected)) { joined = true; break; }
+            if (response->starts_with("ROOM_ERROR ")) break;
+        }
+        if (!joined) {
+            std::cerr << "Viewer could not join requested room\n";
+            return 1;
+        }
     }
 
     const int socketFd = socket(AF_INET, SOCK_DGRAM, 0);

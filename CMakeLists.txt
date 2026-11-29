@@ -178,6 +178,14 @@ target_link_libraries(communication_server PRIVATE
 )
 
 if(BUILD_TESTING)
+    add_executable(phase8_viewer_room_test tests/integration/phase8_viewer_room_test.cpp)
+    target_include_directories(phase8_viewer_room_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/client/include ${CMAKE_CURRENT_SOURCE_DIR}/server/src)
+    target_link_libraries(phase8_viewer_room_test PRIVATE Threads::Threads)
+    add_dependencies(phase8_viewer_room_test phase6_video_receive_smoke)
+    add_test(NAME phase8_viewer_room_test
+        COMMAND phase8_viewer_room_test $<TARGET_FILE:phase6_video_receive_smoke>)
+    set_tests_properties(phase8_viewer_room_test PROPERTIES LABELS "phase8;integration")
     add_executable(phase8_client_registration_test
         tests/integration/phase8_client_registration_test.cpp client/src/text_client.cpp)
     target_include_directories(phase8_client_registration_test PRIVATE
