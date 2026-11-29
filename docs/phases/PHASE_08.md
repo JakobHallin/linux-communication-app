@@ -270,3 +270,19 @@ client build, and the rebuilt `room-acceptance` image passed its isolated
 five-client/two-room scenario with the notification code included. The automated
 Phase 8 implementation is complete. Physical audio/video/screen restart and
 sustained-load acceptance are not established by these synthetic checks.
+
+### TCP client receive reliability
+
+On 2026-11-29, two C++ socket regressions exposed lost partial responses after a
+receive timeout and timeout renewal after every byte. `TextClient::receiveLine`
+now preserves partial frames across calls and uses one steady-clock deadline per
+call. A zero timeout polls available data; a negative timeout consumes nothing.
+Closing/reconnecting or receiving EOF clears incomplete data. The receiver still
+has a single-reader contract. Tests also cover CRLF, coalesced/empty frames,
+nonblocking reads, and reconnect isolation.
+
+Both new tests failed before the fix (lost prefix and renewed deadline), then
+passed. Fresh configuration, the full default build, and all **43 default tests**
+passed. The voice/Wayland-enabled client build and C++ voice-switch regression
+also passed. These checks did not exercise physical devices or rebuild the
+previously verified container image.

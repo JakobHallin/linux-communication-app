@@ -178,6 +178,15 @@ target_link_libraries(communication_server PRIVATE
 )
 
 if(BUILD_TESTING)
+    add_executable(phase8_client_stream_test
+        tests/integration/phase8_client_stream_test.cpp client/src/text_client.cpp)
+    target_include_directories(phase8_client_stream_test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/client/include ${CMAKE_CURRENT_SOURCE_DIR}/server/src)
+    target_link_libraries(phase8_client_stream_test PRIVATE Threads::Threads)
+    add_test(NAME phase8_client_stream_test COMMAND phase8_client_stream_test)
+    add_test(NAME phase8_client_deadline_test COMMAND phase8_client_stream_test deadline)
+    set_tests_properties(phase8_client_stream_test phase8_client_deadline_test
+        PROPERTIES LABELS "phase8;integration")
     add_executable(phase8_room_events_test
         tests/integration/phase8_room_events_test.cpp
         server/src/http_tcpServer.cpp

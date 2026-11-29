@@ -218,3 +218,11 @@ interactive text/mute controls, so it does not replace this checklist.
 This local milestone permits moving on to rooms while keeping physical LAN
 verification explicit. It does not establish simultaneous multi-microphone
 mixing on real devices, Wi-Fi behavior, or compatibility with other computers.
+
+## Client TCP framing regression
+
+`phase8_client_stream_test` exercises a partial room response split across receive
+timeouts, coalesced/empty/CRLF frames, zero and negative timeouts, EOF, and
+reconnect buffer cleanup. `phase8_client_deadline_test` uses a controlled byte
+trickle to verify one timeout per call rather than per byte. Both use real local
+TCP sockets and C++ test code; no external server or hardware is required.

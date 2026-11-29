@@ -8,6 +8,9 @@
 
 #include <string>
 #include <sstream>
+#include <cerrno>
+#include <chrono>
+#include <utility>
 
 namespace client {
     TextClient::TextClient(std::string serverHost, std::uint16_t serverPort)
@@ -123,18 +126,34 @@ namespace client {
 
     std::optional<std::string> TextClient::receiveLine(int timeoutMilliseconds) {
         if (socketFd < 0 || timeoutMilliseconds < 0) return std::nullopt;
-        std::string line;
+        const auto deadline = std::chrono::steady_clock::now() +
+                              std::chrono::milliseconds(timeoutMilliseconds);
         while (true) {
+            int remaining = 0;
+            if (timeoutMilliseconds > 0) {
+                const auto now = std::chrono::steady_clock::now();
+                if (now >= deadline) return std::nullopt;
+                remaining = static_cast<int>(std::chrono::ceil<std::chrono::milliseconds>(
+                    deadline - now).count());
+            }
             pollfd descriptor{socketFd, POLLIN, 0};
-            if (poll(&descriptor, 1, timeoutMilliseconds) <= 0) return std::nullopt;
+            const int ready = poll(&descriptor, 1, remaining);
+            if (ready < 0 && errno == EINTR) continue;
+            if (ready <= 0) return std::nullopt;
             char character = 0;
-            if (recv(socketFd, &character, 1, 0) <= 0) return std::nullopt;
-            if (character == '\n') return line;
-            if (character != '\r') line.push_back(character);
+            const auto received = recv(socketFd, &character, 1, MSG_DONTWAIT);
+            if (received < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
+            if (received <= 0) {
+                partialLine.clear();
+                return std::nullopt;
+            }
+            if (character == '\n') return std::exchange(partialLine, {});
+            if (character != '\r') partialLine.push_back(character);
         }
     }
 
     void TextClient::close() {
+        partialLine.clear();
         if (socketFd >= 0) {
             shutdown(socketFd, SHUT_RDWR);
             ::close(socketFd);

@@ -40,6 +40,9 @@ namespace client {
         bool leaveRoom();
         bool listParticipants();
         bool watchRoom(bool enabled);
+        // One deadline per call; incomplete frames survive a timeout. Zero
+        // polls available data, negative values leave the stream untouched.
+        // Call from a single receiving thread.
         std::optional<std::string> receiveLine(int timeoutMilliseconds);
         void close();
 
@@ -49,6 +52,7 @@ namespace client {
         std::string host;
         std::uint16_t port;
         int socketFd = -1;
+        std::string partialLine;
     };
 }
 
