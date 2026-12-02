@@ -146,6 +146,7 @@ if(ENABLE_LIVE_AUDIO_CLIENT)
     find_package(ALSA REQUIRED)
     target_sources(communication_client PRIVATE
         client/src/voice_client.cpp
+        client/src/audio_playback_streams.cpp
         client/src/audio_client_session.cpp
         common/src/audio_codec.cpp
         common/src/audio_jitter_buffer.cpp
@@ -178,6 +179,15 @@ target_link_libraries(communication_server PRIVATE
 )
 
 if(BUILD_TESTING)
+    add_executable(phase5_audio_playback_test tests/unit/phase5_audio_playback_test.cpp
+        client/src/audio_playback_streams.cpp common/src/audio_codec.cpp
+        common/src/audio_jitter_buffer.cpp common/src/audio_stream_mixer.cpp)
+    target_include_directories(phase5_audio_playback_test PRIVATE client/include ${OPUS_INCLUDE_DIR})
+    target_link_libraries(phase5_audio_playback_test PRIVATE ${OPUS_LIBRARY})
+    foreach(scenario isolation expiry capacity)
+        add_test(NAME phase5_audio_playback_${scenario}_test COMMAND phase5_audio_playback_test ${scenario})
+        set_tests_properties(phase5_audio_playback_${scenario}_test PROPERTIES LABELS "phase5;unit")
+    endforeach()
     add_executable(phase8_video_restart_test tests/integration/phase8_video_restart_test.cpp
         common/src/video_udp_transport.cpp common/src/video_frame.cpp)
     target_include_directories(phase8_video_restart_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/server/src)

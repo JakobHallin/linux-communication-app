@@ -2,9 +2,8 @@
 
 #include "audio_client_session.h"
 #include "audio_codec.h"
-#include "audio_jitter_buffer.h"
+#include "audio_playback_streams.h"
 #include "audio_packet.h"
-#include "audio_stream_mixer.h"
 
 #include <alsa/asoundlib.h>
 
@@ -18,7 +17,6 @@
 #include <poll.h>
 #include <stdexcept>
 #include <thread>
-#include <unordered_map>
 #include <unistd.h>
 #include <vector>
 
@@ -214,9 +212,7 @@ namespace client {
                       "open playback device");
             configurePcm(playback);
             std::cerr << "Voice playback ready: " << playbackDevice << '\n';
-            media::OpusCodec codec;
-            std::unordered_map<std::uint32_t, media::AudioJitterBuffer> jitterBuffers;
-            media::AudioStreamMixer mixer;
+            AudioPlaybackStreams streams;
             std::vector<std::uint8_t> bytes(media::maximumAudioPacketBytes);
             pollfd descriptor{socketFd, POLLIN, 0};
             auto nextPlayback = std::chrono::steady_clock::now();
@@ -239,25 +235,14 @@ namespace client {
                                 std::cerr << "Voice playback received first packet\n";
                                 receivedPacket = true;
                             }
-                            const auto decoded = codec.decode(packet->payload);
-                            if (decoded && decoded->size() == media::OpusCodec::frameSamples) {
-                                jitterBuffers[packet->senderId].push(packet->sequence, *decoded);
-                            }
+                            streams.accept(*packet);
                         }
                         bytes.resize(media::maximumAudioPacketBytes);
                     } while (impl->running);
                 }
 
                 if (std::chrono::steady_clock::now() >= nextPlayback) {
-                    for (auto& [remoteSender, jitter] : jitterBuffers) {
-                        const auto frame = jitter.popNext();
-                        if (frame.has_value()) {
-                            mixer.submit(remoteSender, *frame);
-                        } else {
-                            mixer.remove(remoteSender);
-                        }
-                    }
-                    writeFrame(playback, mixer.mix(), impl->running);
+                    writeFrame(playback, streams.mix(), impl->running);
                     nextPlayback += std::chrono::milliseconds(20);
                     if (nextPlayback < std::chrono::steady_clock::now()) {
                         nextPlayback = std::chrono::steady_clock::now();

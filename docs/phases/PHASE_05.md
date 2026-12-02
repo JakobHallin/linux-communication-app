@@ -226,3 +226,29 @@ restores receive/forward delivery; repeated close calls remain safe.
 Verification on 2026-11-29: configured the automated-tests preset, completed the
 full default build, and passed all **53 CTest tests**. These checks used local
 sockets and synthetic payloads; no audio hardware acceptance was performed.
+
+## Independent playback streams
+
+The live client's playback loop previously shared one stateful Opus decoder
+across remote senders and retained their jitter buffers until playback stopped.
+`AudioPlaybackStreams` now owns a decoder and jitter buffer per sender, mixes
+only the current playback frames, and removes a stream after two seconds with
+no accepted audio. Expiry runs on receive and on the regular playback tick, so
+queued stale audio is discarded even when no new packets arrive. A returning
+sender receives fresh codec and sequence state.
+
+The component retains at most 16 remote senders. Existing streams can continue
+at capacity; a new sender must wait for a slot. Invalid audio does not refresh
+inactivity. This bounds sender state, not per-sender queued packets, and does
+not replace media endpoint authentication or packet-loss quality testing.
+
+Three hardware-free C++ regressions first failed with the original shared
+codec/no-cleanup behavior. They compare two interleaved Opus streams against
+independent reference decoders, check stale-queue removal and sender restart,
+and check capacity and inactivity recovery using a controlled clock.
+
+Verification on 2026-12-02: the full default build succeeded and all three new
+playback tests passed. Reconfigured the automated-tests build with
+`-DENABLE_LIVE_AUDIO_CLIENT=ON`, completed the full build, and passed all **64
+CTest tests**, including the real-client voice room-switch check. Tests used
+synthetic Opus data and disabled devices; no microphone or speaker was opened.
