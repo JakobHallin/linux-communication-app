@@ -189,6 +189,12 @@ namespace media {
             datagram.size() - fragmentHeaderBytes > fragmentPayloadBytes) {
             return std::nullopt;
         }
+        // Match the serializer's fixed-size chunks before allocating any state.
+        const auto expectedCount = (totalBytes + fragmentPayloadBytes - 1) / fragmentPayloadBytes;
+        if (count != expectedCount) return std::nullopt;
+        const auto expectedLength = std::min(fragmentPayloadBytes,
+            totalBytes - static_cast<std::size_t>(index) * fragmentPayloadBytes);
+        if (datagram.size() - fragmentHeaderBytes != expectedLength) return std::nullopt;
 
         const auto now = std::chrono::steady_clock::now();
         for (auto it = pending.begin(); it != pending.end();) {
@@ -200,12 +206,22 @@ namespace media {
         }
 
         const Key key{sessionId, senderId, sequence};
-        auto [it, inserted] = pending.try_emplace(key, Pending{
-            width, height, totalBytes, std::vector<std::vector<std::uint8_t>>(count),
-            0, now});
+        auto it = pending.find(key);
+        if (it == pending.end()) {
+            if (pending.size() >= maximumPendingVideoFrames) return std::nullopt;
+            const auto senderFrames = std::count_if(pending.begin(), pending.end(),
+                [&](const auto& entry) {
+                    return entry.first.sessionId == sessionId && entry.first.senderId == senderId;
+                });
+            if (static_cast<std::size_t>(senderFrames) >= maximumPendingVideoFramesPerSender)
+                return std::nullopt;
+            it = pending.emplace(key, Pending{
+                width, height, totalBytes, std::vector<std::vector<std::uint8_t>>(count),
+                0, now}).first;
+        }
         auto& frame = it->second;
-        if (!inserted && (frame.width != width || frame.height != height ||
-                          frame.totalBytes != totalBytes || frame.parts.size() != count)) {
+        if (frame.width != width || frame.height != height ||
+            frame.totalBytes != totalBytes || frame.parts.size() != count) {
             pending.erase(it);
             return std::nullopt;
         }

@@ -102,9 +102,10 @@ A passing suite does not establish live device quality, multi-machine LAN
 behavior, or performance under sustained load. Record those acceptance checks
 separately, including the environment and any remaining limitations. The
 current suite is not a complete security audit. Server media registration now
-checks UDP source endpoints, including each video fragment; cryptographic
-sender authentication and video reassembly resource limits remain outside the
-verified guarantees.
+checks UDP source endpoints, including each video fragment. Video reassembly
+validates fragment sizes and caps pending frames at 16 overall and four per
+(session, sender) pair. Cryptographic sender authentication and sustained-load
+performance remain outside the verified guarantees.
 
 ## Test organization
 

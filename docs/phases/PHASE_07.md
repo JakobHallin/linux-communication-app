@@ -169,3 +169,26 @@ connection closes.
 - [x] Other authorized participants can view it while voice continues.
 - [x] Start, stop, permission denial, and disconnection are handled cleanly.
 - [x] Synthetic-frame tests and manual desktop capture verification pass.
+
+## Bounded video reassembly
+
+Fragmented frames use the fixed chunk sizes emitted by the serializer. The
+receiver validates the advertised fragment count and each fragment's exact
+length before allocating pending state. A frame remains limited to 1 MiB;
+at most 16 frames may be pending per reassembler, with at most four for each
+(session, sender) pair. Together these cap retained fragment payloads at 16 MiB,
+plus bounded metadata; a completed output frame temporarily needs its own buffer.
+
+At capacity, new fragmented frames are dropped while existing frames can still
+finish. Completion, sender removal, and the existing two-second expiry check
+free capacity. Expiry is checked when another valid fragment arrives. Complete
+single-datagram frames do not consume pending slots. These limits bound memory;
+they do not guarantee fairness against many registered senders or sustained-load
+performance.
+
+On 2026-12-02, all four new C++ regressions first failed against the unbounded
+implementation: global capacity, sender capacity, malformed fragment count,
+and malformed fragment length. After implementation, the full default build
+and all **57 CTest tests** passed. Coverage also includes capacity reuse after
+completion/removal, progress by another sender, and reverse-order assembly of
+a maximum-size frame. No hardware capture or sustained-load check was run.

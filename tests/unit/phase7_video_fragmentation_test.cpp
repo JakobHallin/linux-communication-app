@@ -3,10 +3,61 @@
 #include "../support/check.h"
 #include <cstdint>
 #include <iostream>
+#include <string>
 #include <utility>
 #include <vector>
 
-int main() {
+namespace {
+auto fragments(std::uint32_t sender, std::uint32_t sequence) {
+    return media::serializeVideoFrameDatagrams({11, sender, sequence, 320, 240,
+                                               std::vector<std::uint8_t>(80'000, 0x5a)});
+}
+void checkLimit(bool global) {
+    media::VideoFrameReassembler reassembler;
+    const auto limit = global ? media::maximumPendingVideoFrames :
+                               media::maximumPendingVideoFramesPerSender;
+    for (std::size_t i = 0; i < limit; ++i) {
+        const auto parts = fragments(global ? 1 + i / media::maximumPendingVideoFramesPerSender : 1, i);
+        TEST_CHECK(!reassembler.accept(parts.front()));
+    }
+    const auto overflow = fragments(global ? 99 : 1, 100);
+    TEST_CHECK(!reassembler.accept(overflow.front()));
+    TEST_CHECK(!reassembler.accept(overflow.back())); // Full quota rejects new frames.
+    if (!global) {
+        const auto other = fragments(2, 0);
+        TEST_CHECK(!reassembler.accept(other.front()));
+        TEST_CHECK(reassembler.accept(other.back())); // One sender cannot fill everyone's quota.
+    }
+    const auto first = fragments(1, 0);
+    const auto completed = reassembler.accept(first.back());
+    TEST_CHECK(completed && completed->payload.size() == 80'000);
+    TEST_CHECK(!reassembler.accept(overflow.front()));
+    TEST_CHECK(reassembler.accept(overflow.back())); // Completion frees capacity.
+    reassembler.discardSender(11, 1);
+    const auto retry = fragments(1, 101);
+    TEST_CHECK(!reassembler.accept(retry.front()));
+    TEST_CHECK(reassembler.accept(retry.back())); // Revocation frees capacity too.
+}
+void checkMalformed(const std::string& mode) {
+    media::VideoFrameReassembler reassembler;
+    const auto parts = fragments(1, 0);
+    auto invalid = parts.front();
+    if (mode == "count") { invalid[24] = 0xff; invalid[25] = 0xff; }
+    else invalid.pop_back();
+    TEST_CHECK(!reassembler.accept(invalid));
+    TEST_CHECK(!reassembler.accept(parts.front()));
+    const auto result = reassembler.accept(parts.back());
+    TEST_CHECK(result && result->payload == std::vector<std::uint8_t>(80'000, 0x5a));
+}
+}
+
+int main(int argc, char** argv) {
+    if (argc > 1) {
+        const std::string mode = argv[1];
+        if (mode == "global" || mode == "sender") checkLimit(mode == "global");
+        else checkMalformed(mode);
+        return 0;
+    }
     media::VideoFrame original{
         .sessionId = 11,
         .senderId = 4,
@@ -34,6 +85,13 @@ int main() {
     TEST_CHECK(rebuilt->width == original.width);
     TEST_CHECK(rebuilt->height == original.height);
     TEST_CHECK(rebuilt->payload == original.payload);
+
+    original.payload.assign(media::maximumVideoFrameBytes, 0x7b);
+    const auto maximum = media::serializeVideoFrameDatagrams(original);
+    for (auto it = maximum.rbegin(); it != maximum.rend(); ++it) {
+        rebuilt = reassembler.accept(*it);
+    }
+    TEST_CHECK(rebuilt && rebuilt->payload == original.payload);
 
     std::cout << "Phase 7 video fragmentation test passed\n";
 }
