@@ -48,7 +48,7 @@ The optional VS Code tasks configure, build, and test the same preset in order.
 For voice hardware acceptance, use the single
 [local voice checklist](../docs/TEST_PLAN.md#phase-5-real-client-acceptance);
 the testing plan also scopes a separate-IP virtual-network scenario using
-synthetic audio (Docker build and bridge run verified 2026-11-28). Physical LAN checks are optional
+synthetic audio (including disconnect/reconnect, verified 2026-12-02). Physical LAN checks are optional
 and recorded separately.
 
 The preset uses `build-tests/`, while the root README's explicit build steps
@@ -77,9 +77,19 @@ access, GNU `timeout`, and a host kernel permitting `io_uring` are required.
 The launcher applies the existing seccomp profile to the server, prints the
 container IPs and peer results, and removes its containers/network on exit.
 
-This is separate from default CTest. The Docker image build and three-peer container scenario passed on 2026-11-28. Reconnect/revocation coverage remains
-planned; a passing run covers only the assertions reported by the peer.
-It does not establish hardware audio quality or physical LAN behavior.
+This is separate from default CTest. The Docker image build and extended
+three-peer scenario passed on 2026-12-02. After the initial exchange, Alice
+disconnects while Bob and Carol continue text/audio. The peers check that her
+old identity cannot send or receive audio, then reconnect her and verify a new
+identity restores delivery while the old identity remains rejected.
+
+A disposable shared directory coordinates stages and identities; application
+traffic still uses real TCP/UDP across distinct container IPs. The peers wait
+for server disconnect notifications before exercising revocation. Each stage
+has a deadline, and the launcher removes containers, network, and stage files
+on success or failure. A negative-control image with disconnect revocation
+disabled failed the sender and recipient checks. This does not establish
+hardware audio quality or physical LAN behavior.
 
 ## What a passing suite establishes
 

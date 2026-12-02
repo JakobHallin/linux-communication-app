@@ -52,7 +52,7 @@ existing `io_uring` container permissions described in [Phase 4](phases/PHASE_04
 - [x] Two clients generate distinguishable synthetic Opus streams; receivers
       verify sender identities, sequence numbers, decoded audio, and mixing.
 - [x] Each sender receives the other stream, and the third client receives both.
-- [ ] Disconnect one sender; remaining text/media continues, and its registration
+- [x] Disconnect one sender; remaining text/media continues, and its registration
       is revoked. Reconnect it and verify delivery resumes with its new identity.
 - [x] Shut down the scenario and remove its processes and private network.
 
@@ -63,8 +63,8 @@ protocol path; they do not prove microphone capture or audible playback.
 
 The [launcher](../tests/scripts/phase5_virtual_network.sh) and synthetic peer
 implement handshake, concurrent text, two audio senders, decoding/mixing, and
-cleanup. The Docker image build and scenario passed on 2026-11-28. Reconnect and revocation checks above
-remain planned. See [setup instructions](../tests/README.md#virtual-network-voice-check). Existing localhost and
+cleanup. The initial scenario passed on 2026-11-28; the extended disconnect and
+reconnect scenario passed on 2026-12-02. See [setup instructions](../tests/README.md#virtual-network-voice-check). Existing localhost and
 Docker text tests remain useful; they do not establish the separate-IP voice
 scenario above. Delay/loss injection is optional later work if a concrete
 reliability question requires it.
@@ -80,6 +80,30 @@ check decoded non-silence and stream counts, not spectral identification.
 The default CTest suite was not run: the editor build tool could not configure
 because no configure preset was active. This does not negate the successful
 Docker build/run, and does not establish a full regression pass.
+
+Recorded extension run: 2026-12-02, working tree based on `507714d` with the
+network restart tests. Ubuntu 24.04 image, GCC 13.3, host Linux
+6.8.0-151-generic. Server `172.21.0.2`, Alice `172.21.0.3`, Bob `172.21.0.4`,
+Carol `172.21.0.5` on an internal Docker bridge, without exposed host ports or
+audio devices. All three peers passed the baseline and restart checks.
+
+Bob and Carol subscribe to room events before Alice disconnects. After both
+observe her departure, the peers exercise stale-identity injection, recipient
+revocation, continuing Bob-to-Carol Opus audio, and two-way text. Alice then
+reconnects using the same UDP endpoint and a new sender ID; bidirectional audio
+and three-client text resume, while packets claiming her old identity remain
+rejected. Stage markers live in an isolated temporary directory and have
+bounded waits; they carry coordination data only.
+
+For a negative control, a temporary Docker build removed only the disconnect
+path's `audioTransport.unregisterSender(client.sessionId, client.senderId)`
+call. Alice failed on unexpected received audio; Bob and Carol failed because
+the revoked identity was forwarded. The unmodified production server passed.
+No production changes were needed. The configured full default build and all
+53 CTest tests also passed; the opt-in C++ peer was built separately.
+Post-run Docker inspection found no scenario containers or networks. The
+launcher removed its stage directories, and the negative-control image was
+removed after verification.
 
 ## Initial checks
 
@@ -212,7 +236,7 @@ interactive text/mute controls, so it does not replace this checklist.
 | Evidence | Current recorded status |
 | --- | --- |
 | Local voice | Earlier two-client capture/playback/mute checks documented; this consolidated three-client checklist has not been recorded as completed |
-| Virtual-network voice | Docker build and three-client bridge run passed 2026-11-28; reconnect/revocation coverage pending |
+| Virtual-network voice | Docker build and three-client bridge run, including disconnect/reconnect and revocation, passed 2026-12-02 |
 | Physical LAN voice | Optional and unverified |
 
 This local milestone permits moving on to rooms while keeping physical LAN

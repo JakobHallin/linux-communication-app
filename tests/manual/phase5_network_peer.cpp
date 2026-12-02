@@ -25,11 +25,13 @@ struct Socket {
 };
 }
 
+#include "phase5_network_restart.h"
+
 // Hardware-free protocol peer for the opt-in separate-IP scenario.
 int main(int argc, char** argv) {
-    const std::string name = argc == 3 ? argv[2] : "unknown";
+    const std::string name = argc == 4 ? argv[2] : "unknown";
     try {
-        require(argc == 3, "usage: phase5_network_peer SERVER_IPV4 Alice|Bob|Carol");
+        require(argc == 4, "usage: phase5_network_peer SERVER_IPV4 Alice|Bob|Carol STAGE_DIRECTORY");
         require(name == "Alice" || name == "Bob" || name == "Carol", "invalid role");
         const bool sendsAudio = name != "Carol";
         Socket udp;
@@ -121,6 +123,8 @@ int main(int argc, char** argv) {
         }
         require(textPeers.size() == 2, "text from both other clients");
         require(decoders.size() == (sendsAudio ? 1U : 2U), "expected audio sender count");
+        network_test::restart(tcp, udp.fd, ntohs(local.sin_port), relay, *ready,
+                              name, payload, argv[3]);
         tcp.close();
         std::cout << name << ": PASS handshake, text, Opus relay, sender isolation, sequence, decode/mix\n";
         return 0;
