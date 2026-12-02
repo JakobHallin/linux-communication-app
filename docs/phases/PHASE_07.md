@@ -180,11 +180,19 @@ at most 16 frames may be pending per reassembler, with at most four for each
 plus bounded metadata; a completed output frame temporarily needs its own buffer.
 
 At capacity, new fragmented frames are dropped while existing frames can still
-finish. Completion, sender removal, and the existing two-second expiry check
-free capacity. Expiry is checked when another valid fragment arrives. Complete
+finish. Completion, sender removal, and a two-second assembly deadline
+free capacity. The deadline runs from the first accepted fragment; duplicates
+and later fragments do not extend it. Expiry is checked when another valid
+fragment arrives, including at the exact deadline. Complete
 single-datagram frames do not consume pending slots. These limits bound memory;
 they do not guarantee fairness against many registered senders or sustained-load
 performance.
+
+Expiry tests supply a nondecreasing steady-clock timeline instead of sleeping.
+They cover duplicate traffic, slow fragment progress, recovery of full quotas,
+and successful completion just before the deadline. The deadline bounds one
+assembly attempt; later fragments can start a new attempt with the same frame
+identity. It is not replay protection or a sender rate limit.
 
 On 2026-12-02, all four new C++ regressions first failed against the unbounded
 implementation: global capacity, sender capacity, malformed fragment count,
@@ -192,3 +200,8 @@ and malformed fragment length. After implementation, the full default build
 and all **57 CTest tests** passed. Coverage also includes capacity reuse after
 completion/removal, progress by another sender, and reverse-order assembly of
 a maximum-size frame. No hardware capture or sustained-load check was run.
+
+Also on 2026-12-02, the three deterministic expiry regressions failed first
+against the sliding timeout: duplicate extension, slow-progress extension,
+and quota recovery. After switching to a deadline based on the first fragment,
+the full default build succeeded and all **60 CTest tests** passed.

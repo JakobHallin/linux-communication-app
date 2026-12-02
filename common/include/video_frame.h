@@ -43,8 +43,11 @@ namespace media {
 
     class VideoFrameReassembler {
     public:
+        // Explicit receive times support deterministic expiry checks; callers
+        // supplying them must use a nondecreasing steady-clock timeline.
         std::optional<VideoFrame> accept(
-            const std::vector<std::uint8_t>& datagram);
+            const std::vector<std::uint8_t>& datagram,
+            std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
         void discardSender(std::uint32_t sessionId, std::uint32_t senderId);
 
     private:
@@ -65,7 +68,7 @@ namespace media {
             std::uint32_t totalBytes;
             std::vector<std::vector<std::uint8_t>> parts;
             std::size_t receivedParts = 0;
-            std::chrono::steady_clock::time_point lastReceived;
+            std::chrono::steady_clock::time_point firstReceived;
         };
 
         std::unordered_map<Key, Pending, KeyHash> pending;

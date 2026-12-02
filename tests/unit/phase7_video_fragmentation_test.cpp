@@ -49,12 +49,51 @@ void checkMalformed(const std::string& mode) {
     const auto result = reassembler.accept(parts.back());
     TEST_CHECK(result && result->payload == std::vector<std::uint8_t>(80'000, 0x5a));
 }
+void checkExpiry(const std::string& mode) {
+    using namespace std::chrono_literals;
+    const auto start = std::chrono::steady_clock::time_point{};
+    media::VideoFrameReassembler reassembler;
+    if (mode == "expiry_quota") {
+        for (std::size_t i = 0; i < media::maximumPendingVideoFrames; ++i) {
+            const auto parts = fragments(1 + i / media::maximumPendingVideoFramesPerSender, i);
+            TEST_CHECK(!reassembler.accept(parts.front(), start));
+        }
+        for (std::size_t i = 0; i < media::maximumPendingVideoFrames; ++i) {
+            const auto parts = fragments(1 + i / media::maximumPendingVideoFramesPerSender, i);
+            TEST_CHECK(!reassembler.accept(parts.front(), start + 1500ms));
+        }
+        const auto fresh = fragments(1, 100);
+        TEST_CHECK(!reassembler.accept(fresh.front(), start + 2s));
+        TEST_CHECK(reassembler.accept(fresh.back(), start + 2s));
+        return;
+    }
+    const auto parts = mode == "expiry_duplicate" ? fragments(1, 0) :
+        media::serializeVideoFrameDatagrams({11, 1, 0, 320, 240,
+                                             std::vector<std::uint8_t>(200'000, 0x5a)});
+    TEST_CHECK(!reassembler.accept(parts.front(), start));
+    if (mode == "expiry_duplicate")
+        TEST_CHECK(!reassembler.accept(parts.front(), start + 1500ms));
+    else
+        for (std::size_t i = 1; i + 1 < parts.size(); ++i)
+            TEST_CHECK(!reassembler.accept(parts[i], start + 1500ms));
+    TEST_CHECK(!reassembler.accept(parts.back(), start + 2s));
+
+    // Completing just before the deadline still works, including duplicates.
+    media::VideoFrameReassembler onTime;
+    TEST_CHECK(!onTime.accept(parts.front(), start));
+    TEST_CHECK(!onTime.accept(parts.front(), start + 1500ms));
+    std::optional<media::VideoFrame> result;
+    for (std::size_t i = 1; i < parts.size(); ++i)
+        result = onTime.accept(parts[i], start + 1999ms);
+    TEST_CHECK(result && result->payload.size() == (mode == "expiry_duplicate" ? 80'000 : 200'000));
+}
 }
 
 int main(int argc, char** argv) {
     if (argc > 1) {
         const std::string mode = argv[1];
         if (mode == "global" || mode == "sender") checkLimit(mode == "global");
+        else if (mode.starts_with("expiry_")) checkExpiry(mode);
         else checkMalformed(mode);
         return 0;
     }

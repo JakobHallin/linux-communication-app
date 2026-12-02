@@ -721,6 +721,10 @@ if(BUILD_TESTING)
         add_test(NAME phase7_video_limits_${scenario}_test COMMAND phase7_video_fragmentation_test ${scenario})
         set_tests_properties(phase7_video_limits_${scenario}_test PROPERTIES LABELS "phase7;unit")
     endforeach()
+    foreach(scenario duplicate progress quota)
+        add_test(NAME phase7_video_expiry_${scenario}_test COMMAND phase7_video_fragmentation_test expiry_${scenario})
+        set_tests_properties(phase7_video_expiry_${scenario}_test PROPERTIES LABELS "phase7;unit")
+    endforeach()
     set_tests_properties(phase7_video_fragmentation_test PROPERTIES
         LABELS "phase7;unit")
 

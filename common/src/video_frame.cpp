@@ -166,7 +166,8 @@ namespace media {
     }
 
     std::optional<VideoFrame> VideoFrameReassembler::accept(
-        const std::vector<std::uint8_t>& datagram) {
+        const std::vector<std::uint8_t>& datagram,
+        std::chrono::steady_clock::time_point now) {
         if (const auto complete = deserializeVideoFrame(datagram); complete.has_value()) {
             return complete;
         }
@@ -196,9 +197,8 @@ namespace media {
             totalBytes - static_cast<std::size_t>(index) * fragmentPayloadBytes);
         if (datagram.size() - fragmentHeaderBytes != expectedLength) return std::nullopt;
 
-        const auto now = std::chrono::steady_clock::now();
         for (auto it = pending.begin(); it != pending.end();) {
-            if (now - it->second.lastReceived > std::chrono::seconds(2)) {
+            if (now - it->second.firstReceived >= std::chrono::seconds(2)) {
                 it = pending.erase(it);
             } else {
                 ++it;
@@ -225,7 +225,6 @@ namespace media {
             pending.erase(it);
             return std::nullopt;
         }
-        frame.lastReceived = now;
         if (frame.parts[index].empty()) {
             frame.parts[index] = std::vector<std::uint8_t>(
                 datagram.begin() + fragmentHeaderBytes, datagram.end());
