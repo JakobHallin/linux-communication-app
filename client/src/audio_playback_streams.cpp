@@ -14,6 +14,8 @@ namespace client {
         if (!streams.contains(packet.senderId) && streams.size() >= maximumPlaybackStreams) return false;
         auto [it, inserted] = streams.try_emplace(packet.senderId);
         auto& stream = it->second;
+        // Opus is stateful: rejected sequences must not advance the decoder.
+        if (!stream.jitter.canPush(packet.sequence)) return false;
         const auto decoded = stream.decoder.decode(packet.payload);
         if (!decoded || decoded->size() != media::OpusCodec::frameSamples ||
             !stream.jitter.push(packet.sequence, *decoded)) {

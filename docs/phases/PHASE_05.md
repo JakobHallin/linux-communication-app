@@ -239,8 +239,8 @@ sender receives fresh codec and sequence state.
 
 The component retains at most 16 remote senders. Existing streams can continue
 at capacity; a new sender must wait for a slot. Invalid audio does not refresh
-inactivity. This bounds sender state, not per-sender queued packets, and does
-not replace media endpoint authentication or packet-loss quality testing.
+inactivity. Sender state and per-sender queues are bounded (see below); this
+does not replace media endpoint authentication or packet-loss quality testing.
 
 Three hardware-free C++ regressions first failed with the original shared
 codec/no-cleanup behavior. They compare two interleaved Opus streams against
@@ -252,3 +252,29 @@ playback tests passed. Reconfigured the automated-tests build with
 `-DENABLE_LIVE_AUDIO_CLIENT=ON`, completed the full build, and passed all **64
 CTest tests**, including the real-client voice room-switch check. Tests used
 synthetic Opus data and disabled devices; no microphone or speaker was opened.
+
+## Bounded jitter queues and gap recovery
+
+Each sender's jitter buffer retains at most 50 decoded frames (one second of
+20 ms audio). At capacity it rejects incoming packets and keeps queued audio;
+consuming a frame frees a slot. Duplicate sequences are rejected without
+replacing the queued frame. The playback component checks sequence admission
+before Opus decoding so rejected late/duplicate/full-queue packets do not
+advance decoder state or refresh stream inactivity.
+
+Missing runs of up to five frames retain silence concealment. For larger gaps,
+the next playback tick resumes at the earliest queued frame instead of emitting
+potentially millions of silent frames. This is a fixed recovery policy, not an
+adaptive jitter controller; audible quality under real packet loss remains a
+manual acceptance concern.
+
+Three new C++ regressions first failed for queue capacity, large-gap recovery,
+and duplicate replacement. An extended reference-decoder test then exposed
+that rejected late packets still altered decoder state; checking admission
+before decoding fixes that regression too.
+
+Verification on 2026-12-02: configured the automated-tests preset with
+`-DENABLE_LIVE_AUDIO_CLIENT=ON`, completed the full build, and passed all **67
+CTest tests**. The checks include capacity reuse, the five-frame concealment
+boundary, stale packet rejection after resynchronization, and independent
+reference decoding despite late duplicates. No audio devices were opened.

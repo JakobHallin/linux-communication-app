@@ -459,6 +459,10 @@ if(BUILD_TESTING)
     )
     add_test(NAME phase5_audio_resilience_test COMMAND phase5_audio_resilience_test)
     set_tests_properties(phase5_audio_resilience_test PROPERTIES LABELS "phase5;unit")
+    foreach(scenario capacity gap duplicate)
+        add_test(NAME phase5_audio_jitter_${scenario}_test COMMAND phase5_audio_resilience_test ${scenario})
+        set_tests_properties(phase5_audio_jitter_${scenario}_test PROPERTIES LABELS "phase5;unit")
+    endforeach()
 
     add_executable(phase5_audio_client_session_test
         tests/unit/phase5_audio_client_session_test.cpp

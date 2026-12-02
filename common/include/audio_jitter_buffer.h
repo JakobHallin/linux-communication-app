@@ -12,6 +12,9 @@
 namespace media {
     class AudioJitterBuffer {
     public:
+        static constexpr std::size_t maximumQueuedFrames = 50;
+        static constexpr std::uint32_t maximumConcealedGap = 5;
+        bool canPush(std::uint32_t sequence) const;
         bool push(std::uint32_t sequence, std::span<const std::int16_t> samples);
         std::optional<std::vector<std::int16_t>> popNext();
 

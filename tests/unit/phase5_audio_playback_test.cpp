@@ -31,6 +31,8 @@ int main(int argc, char** argv) {
             TEST_CHECK(mixed.size() == media::OpusCodec::frameSamples);
             for (std::size_t i = 0; i < mixed.size(); ++i)
                 TEST_CHECK(mixed[i] == (static_cast<int>((*expectedAlice)[i]) + (*expectedBob)[i]) / 2);
+            // Rejected late duplicates must not advance the stateful decoder.
+            TEST_CHECK(!playback.accept({1, 10, sequence, alice}, now));
         }
     } else if (mode == "expiry") {
         const auto bytes = aliceEncoder.encode(tone(440));
