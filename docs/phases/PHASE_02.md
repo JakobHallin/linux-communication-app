@@ -66,3 +66,17 @@ sudo apt install liburing-dev
 
 The project CMake configuration detects `liburing.h` and links the `uring`
 library for the server and integration tests.
+
+## Interrupted wait recovery
+
+On 2026-12-03, the full regression run exposed the server exiting when
+`io_uring_wait_cqe_timeout` returned `-EINTR`. The five-client scenario then
+failed while waiting for disconnect cleanup. A deterministic C++ regression
+wraps only that library call in the test executable, injects two interruptions,
+and verifies that the real server still accepts a client and completes its
+handshake. It failed before the fix. Production now retries interrupted waits,
+just as it retries normal wait timeouts; the loop still checks shutdown state.
+
+After the retry fix, the full build with `ENABLE_LIVE_AUDIO_CLIENT=ON` and all
+72 CTest tests passed, including the five-client acceptance and the new
+interrupted-wait regression.

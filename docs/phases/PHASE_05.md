@@ -278,3 +278,26 @@ Verification on 2026-12-02: configured the automated-tests preset with
 CTest tests**. The checks include capacity reuse, the five-frame concealment
 boundary, stale packet rejection after resynchronization, and independent
 reference decoding despite late duplicates. No audio devices were opened.
+
+## Voice relay receive boundary
+
+The live playback loop now uses a shared, hardware-free packet receiver that
+checks both the server IPv4 address and its registered UDP media port before
+parsing audio. It preserves session and self-sender checks, rejects malformed
+packets, and uses `MSG_TRUNC` to reject oversized datagrams instead of accepting
+a valid-looking 1200-byte prefix. Maximum-size valid datagrams remain accepted.
+The playback loop consumes at most one packet per iteration before checking its
+playback deadline, rather than draining an indefinitely busy socket.
+
+Four C++ socket cases exercise a different source port, a different loopback
+address using the same port, an oversized datagram, and existing identity/body
+validation. The first three failed against the original receive behavior; the
+identity control passed. Every scenario verifies that legitimate relay audio
+still arrives after rejected traffic. These endpoint checks do not provide
+cryptographic authentication or protect against forged source addresses.
+
+Verification completed on 2026-12-03: the first full run passed all four new
+receive cases but exposed an interrupted `io_uring` wait in the five-client
+test. After adding a failing interruption regression and fixing the server
+retry path, the full voice-enabled build and all **72 CTest tests** passed.
+No capture or playback devices were opened.

@@ -146,6 +146,7 @@ if(ENABLE_LIVE_AUDIO_CLIENT)
     find_package(ALSA REQUIRED)
     target_sources(communication_client PRIVATE
         client/src/voice_client.cpp
+        client/src/voice_packet_receiver.cpp
         client/src/audio_playback_streams.cpp
         client/src/audio_client_session.cpp
         common/src/audio_codec.cpp
@@ -179,6 +180,13 @@ target_link_libraries(communication_server PRIVATE
 )
 
 if(BUILD_TESTING)
+    add_executable(phase5_voice_source_test tests/integration/phase5_voice_source_test.cpp
+        client/src/voice_packet_receiver.cpp common/src/audio_packet.cpp)
+    target_include_directories(phase5_voice_source_test PRIVATE client/include server/src)
+    foreach(scenario port address oversized identity)
+        add_test(NAME phase5_voice_source_${scenario}_test COMMAND phase5_voice_source_test ${scenario})
+        set_tests_properties(phase5_voice_source_${scenario}_test PROPERTIES LABELS "phase5;integration")
+    endforeach()
     add_executable(phase5_audio_playback_test tests/unit/phase5_audio_playback_test.cpp
         client/src/audio_playback_streams.cpp common/src/audio_codec.cpp
         common/src/audio_jitter_buffer.cpp common/src/audio_stream_mixer.cpp)
@@ -395,6 +403,9 @@ if(BUILD_TESTING)
         audio_transport
     )
     add_test(NAME phase2_io_uring_test COMMAND phase2_io_uring_test)
+    target_link_options(phase2_io_uring_test PRIVATE "-Wl,--wrap=io_uring_wait_cqe_timeout")
+    add_test(NAME phase2_interrupted_wait_test COMMAND phase2_io_uring_test interrupted)
+    set_tests_properties(phase2_interrupted_wait_test PROPERTIES LABELS "phase2;integration")
     set_tests_properties(phase2_io_uring_test PROPERTIES LABELS "phase2;integration")
 
     add_executable(phase3_chat_frame_test

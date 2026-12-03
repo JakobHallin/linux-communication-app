@@ -146,7 +146,7 @@ namespace http {
             io_uring_cqe* completion = nullptr;
             __kernel_timespec timeout{0, 50'000'000};
             int waitResult = io_uring_wait_cqe_timeout(ring, &completion, &timeout);
-            if (waitResult == -ETIME) {
+            if (waitResult == -ETIME || waitResult == -EINTR) {
                 continue;
             }
             if (waitResult < 0) {

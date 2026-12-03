@@ -1,4 +1,5 @@
 #include "voice_client.h"
+#include "voice_packet_receiver.h"
 
 #include "audio_client_session.h"
 #include "audio_codec.h"
@@ -207,13 +208,17 @@ namespace client {
     void VoiceClient::playbackLoop() {
         snd_pcm_t* playback = nullptr;
         try {
+            sockaddr_in relay{};
+            relay.sin_family = AF_INET;
+            relay.sin_port = htons(mediaPort);
+            if (mediaPort == 0 || inet_pton(AF_INET, serverHost.c_str(), &relay.sin_addr) != 1)
+                throw std::runtime_error("invalid voice relay endpoint");
             checkAlsa(snd_pcm_open(&playback, playbackDevice.c_str(), SND_PCM_STREAM_PLAYBACK,
                                    SND_PCM_NONBLOCK),
                       "open playback device");
             configurePcm(playback);
             std::cerr << "Voice playback ready: " << playbackDevice << '\n';
             AudioPlaybackStreams streams;
-            std::vector<std::uint8_t> bytes(media::maximumAudioPacketBytes);
             pollfd descriptor{socketFd, POLLIN, 0};
             auto nextPlayback = std::chrono::steady_clock::now();
             bool receivedPacket = false;
@@ -224,21 +229,15 @@ namespace client {
                              std::chrono::duration_cast<std::chrono::milliseconds>(
                                  nextPlayback - now))).count();
                 if (poll(&descriptor, 1, static_cast<int>(std::min<std::int64_t>(wait, 10))) > 0) {
-                    do {
-                        const auto received = recvfrom(socketFd, bytes.data(), bytes.size(),
-                                                       MSG_DONTWAIT, nullptr, nullptr);
-                        if (received <= 0) break;
-                        bytes.resize(static_cast<std::size_t>(received));
-                        const auto packet = media::deserializeAudioPacket(bytes);
-                        if (packet && packet->sessionId == sessionId && packet->senderId != senderId) {
-                            if (!receivedPacket) {
-                                std::cerr << "Voice playback received first packet\n";
-                                receivedPacket = true;
-                            }
-                            streams.accept(*packet);
+                    // Bound receive work per iteration so playback remains scheduled
+                    // even while packets keep arriving.
+                    if (const auto packet = receiveVoicePacket(socketFd, relay, sessionId, senderId)) {
+                        if (!receivedPacket) {
+                            std::cerr << "Voice playback received first packet\n";
+                            receivedPacket = true;
                         }
-                        bytes.resize(media::maximumAudioPacketBytes);
-                    } while (impl->running);
+                        streams.accept(*packet);
+                    }
                 }
 
                 if (std::chrono::steady_clock::now() >= nextPlayback) {
