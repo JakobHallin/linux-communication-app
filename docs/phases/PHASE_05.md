@@ -132,7 +132,7 @@ receiver, and submits it to the mixer. Manual local acceptance and future
 physical LAN acceptance are recorded separately.
 
 Client implementation now starts with
-`client/include/audio_client_session.h` and
+`client/include/audio/audio_client_session.h` and
 `tests/unit/phase5_audio_client_session_test.cpp`. The session owns the media
 identity, sequence numbers, and mute decision before packets are sent. The
 optional `communication_client` voice build now connects this session to

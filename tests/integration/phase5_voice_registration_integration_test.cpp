@@ -1,6 +1,6 @@
-#include "tcp_server.h"
-#include "audio_packet.h"
-#include "text_client.h"
+#include "network/tcp_server.h"
+#include "audio/audio_packet.h"
+#include "network/text_client.h"
 
 #include <arpa/inet.h>
 #include "../support/check.h"

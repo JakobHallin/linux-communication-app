@@ -38,6 +38,16 @@ recursive disconnect ordering. Keep all project targets in root CMake.
 
 ## Verification policy
 
+A5: source/header paths now group protocol, network, audio, video, screen,
+application and room responsibilities. Shared framing/validation moved to
+common/protocol with the protocol namespace; client reply parsing keeps its
+distinct accepted-frame semantics. The root CMake adds domain-only
+server_application/control_protocol targets, a composed server runtime and TCP
+target, and a client application target owning optional media dependencies.
+Existing executable/test target names and feature options are retained. The
+ALSA loopback and manual capture/receive/portal executables remain. Directory
+relocations and include updates preserve the existing media implementations.
+
 A4: main constructs configuration, UI and ClientApplication and controls their
 lifetime. Typed CLI actions and output sinks separate terminal input from client
 operations. Application owns TextClient/media components and the single receiver;

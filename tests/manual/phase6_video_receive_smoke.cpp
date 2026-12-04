@@ -1,6 +1,6 @@
-#include "text_client.h"
-#include "video_frame.h"
-#include "room_protocol.h"
+#include "network/text_client.h"
+#include "video/video_frame.h"
+#include "protocol/room_protocol.h"
 
 #include <arpa/inet.h>
 #include <poll.h>

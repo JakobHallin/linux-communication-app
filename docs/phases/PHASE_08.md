@@ -46,7 +46,7 @@ Add room management to the existing server; do not create a new server per room.
 
 ## Current increment — 8.1
 
-[RoomManager](../../server/src/room_manager.h) and its implementation provide
+[RoomManager](../../server/src/rooms/room_manager.h) and its implementation provide
 in-memory creation, name/ID lookup, and a list ordered by stable numeric IDs.
 Every registry starts with `general` at ID `1`. Names are case-sensitive,
 1–32 ASCII letters, digits, underscores, or hyphens. Duplicate or invalid
@@ -89,7 +89,7 @@ That component increment has since been extended by the following integration.
 
 ### Text-room commands and routing — 8.2–8.4
 
-The shared [room protocol](../../common/include/room_protocol.h) validates
+The shared [room protocol](../../common/include/protocol/room_protocol.h) validates
 complete newline-delimited commands. `NAME`/`WELCOME` remains unchanged, and
 the server joins each identified connection to `general`. Responses are sent
 to the requester; `/who` refreshes participant lists and `/watch` subscribes

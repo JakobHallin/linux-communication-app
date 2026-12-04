@@ -1,5 +1,5 @@
-#include "screen_frame_encoder.h"
-#include "mjpeg_frame.h"
+#include "video/screen_frame_encoder.h"
+#include "video/mjpeg_frame.h"
 
 #include "../support/check.h"
 #include <iostream>

@@ -1,5 +1,5 @@
-#include "audio_client_session.h"
-#include "audio_packet.h"
+#include "audio/audio_client_session.h"
+#include "audio/audio_packet.h"
 
 #include "../support/check.h"
 #include <cstdint>

@@ -1,8 +1,8 @@
 #pragma once
 #include "tcp_test_support.h"
-#include "audio_packet.h"
-#include "text_client.h"
-#include "video_frame.h"
+#include "audio/audio_packet.h"
+#include "network/text_client.h"
+#include "video/video_frame.h"
 
 #include <array>
 #include <vector>

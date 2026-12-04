@@ -1,4 +1,4 @@
-#include "audio_stream_mixer.h"
+#include "audio/audio_stream_mixer.h"
 
 #include "../support/check.h"
 #include <iostream>

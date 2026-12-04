@@ -1,4 +1,4 @@
-#include "video_capture_device.h"
+#include "video/video_capture_device.h"
 
 #include "../support/check.h"
 #include <iostream>

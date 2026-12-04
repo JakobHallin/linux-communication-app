@@ -51,7 +51,7 @@ encoder and its tests:
 sudo apt install libjpeg-dev
 ```
 
-The encoder is implemented in `common/src/screen_frame_encoder.cpp` and is
+The encoder is implemented in `common/src/video/screen_frame_encoder.cpp` and is
 covered by `phase7_screen_frame_encoder_test`. It validates dimensions, stride,
 pixel-buffer size, and quality, converts BGRA rows to RGB, and produces a
 payload accepted by the existing MJPEG/video-frame protocol.

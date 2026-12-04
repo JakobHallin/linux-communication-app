@@ -1,4 +1,4 @@
-#include "room_manager.h"
+#include "rooms/room_manager.h"
 #include "../support/check.h"
 
 #include <cstdint>

@@ -1,5 +1,5 @@
-#include "mjpeg_frame.h"
-#include "video_capture_device.h"
+#include "video/mjpeg_frame.h"
+#include "video/video_capture_device.h"
 
 #include <cstdlib>
 #include <iostream>

@@ -1,5 +1,5 @@
 #include "server_application.h"
-#include "chat_protocol.h"
+#include "protocol/chat_protocol.h"
 
 #include <map>
 #include <utility>
@@ -21,7 +21,7 @@ namespace server {
         if (found == sessions.end()) return false;
         const auto session = found->second;
         if (!session->identified) {
-            if (!frame.starts_with("NAME ") || !isValidDisplayName(frame.substr(5))) return false;
+            if (!frame.starts_with("NAME ") || !protocol::isValidDisplayName(frame.substr(5))) return false;
             session->name = frame.substr(5);
             if (!rooms.join(session->participant, 1)) return false;
             session->identified = true;
@@ -37,8 +37,8 @@ namespace server {
         }
         if (!frame.starts_with("MSG ") || frame.size() == 4) {
             auto kind = RegisterMedia::Kind::Voice;
-            auto port = parseVoicePort(frame);
-            if (!port) { kind = RegisterMedia::Kind::Video; port = parseVideoPort(frame); }
+            auto port = protocol::parseVoicePort(frame);
+            if (!port) { kind = RegisterMedia::Kind::Video; port = protocol::parseVideoPort(frame); }
             if (!port) return false;
             const auto current = rooms.roomOf(session->participant);
             if (!current) {

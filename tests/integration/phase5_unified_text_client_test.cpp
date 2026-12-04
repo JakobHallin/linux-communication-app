@@ -1,5 +1,5 @@
-#include "tcp_server.h"
-#include "text_client.h"
+#include "network/tcp_server.h"
+#include "network/text_client.h"
 
 #include "../support/check.h"
 #include <chrono>

@@ -36,10 +36,10 @@ option(ENABLE_NETWORK_TEST_PEER "Build the separate-IP synthetic voice peer" OFF
 if(ENABLE_NETWORK_TEST_PEER)
 add_executable(phase5_network_peer EXCLUDE_FROM_ALL
     tests/manual/phase5_network_peer.cpp
-    client/src/text_client.cpp
-    common/src/audio_codec.cpp
-    common/src/audio_packet.cpp
-    common/src/audio_stream_mixer.cpp
+    client/src/network/text_client.cpp
+    common/src/audio/audio_codec.cpp
+    common/src/audio/audio_packet.cpp
+    common/src/audio/audio_stream_mixer.cpp
 )
 target_include_directories(phase5_network_peer PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -48,55 +48,66 @@ target_include_directories(phase5_network_peer PRIVATE
 target_link_libraries(phase5_network_peer PRIVATE ${OPUS_LIBRARY})
 endif()
 
-add_library(room_registry STATIC server/src/room_manager.cpp)
+add_library(room_registry STATIC server/src/rooms/room_manager.cpp)
+target_include_directories(room_registry PUBLIC server/src)
 
 add_library(audio_transport STATIC
-    common/src/audio_packet.cpp
-    common/src/audio_session.cpp
-    common/src/audio_udp_transport.cpp
+    common/src/audio/audio_packet.cpp
+    common/src/audio/audio_session.cpp
+    common/src/network/audio_udp_transport.cpp
 )
 
 add_library(video_protocol STATIC
-    common/src/video_frame.cpp
+    common/src/video/video_frame.cpp
 )
 
 add_library(screen_frame_encoder STATIC
-    common/src/screen_frame_encoder.cpp
-    common/src/mjpeg_frame.cpp
+    common/src/video/screen_frame_encoder.cpp
+    common/src/video/mjpeg_frame.cpp
 )
 target_include_directories(screen_frame_encoder PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/common/include
 )
 target_link_libraries(screen_frame_encoder PUBLIC JPEG::JPEG)
 
-add_library(server_application STATIC server/src/application/server_application.cpp
-    server/src/chat_protocol.cpp)
+add_library(control_protocol STATIC common/src/protocol/chat_protocol.cpp)
+target_include_directories(control_protocol PUBLIC common/include)
+
+add_library(video_transport STATIC common/src/network/video_udp_transport.cpp)
+target_link_libraries(video_transport PUBLIC video_protocol)
+
+add_library(server_application STATIC server/src/application/server_application.cpp)
 target_include_directories(server_application PUBLIC server/src)
-target_link_libraries(server_application PUBLIC room_registry)
+target_link_libraries(server_application PUBLIC room_registry control_protocol)
 
 add_library(server_runtime STATIC server/src/application/server_runtime.cpp
     server/src/media/media_service.cpp)
 target_include_directories(server_runtime PUBLIC server/src)
-target_link_libraries(server_runtime PUBLIC server_application audio_transport Threads::Threads)
+target_link_libraries(server_runtime PUBLIC server_application audio_transport video_transport Threads::Threads)
+
+add_library(server_transport STATIC server/src/network/tcp_server.cpp)
+target_include_directories(server_transport PUBLIC server/src PRIVATE ${LIBURING_INCLUDE_DIR})
+target_link_libraries(server_transport PRIVATE server_runtime ${LIBURING_LIBRARY})
+
+add_library(client_application STATIC
+    client/src/application/client_application.cpp
+    client/src/network/text_client.cpp
+    client/src/video/video_client.cpp
+    client/src/video/video_capture_device.cpp
+    common/src/video/video_frame.cpp
+    common/src/video/mjpeg_frame.cpp
+)
+target_include_directories(client_application PUBLIC client/include)
+target_link_libraries(client_application PRIVATE Threads::Threads)
 
 add_executable(communication_server
     server/src/main.cpp
-    server/src/tcp_server.cpp
-    server/src/chat_protocol.cpp
-    common/src/video_udp_transport.cpp
-    common/src/video_frame.cpp
 )
 add_executable(communication_client
     client/src/main.cpp
-    client/src/application/client_application.cpp
     client/src/ui/cli/arguments.cpp
     client/src/ui/cli/commands.cpp
     client/src/ui/cli/terminal_ui.cpp
-    client/src/text_client.cpp
-    client/src/video_client.cpp
-    client/src/video_capture_device.cpp
-    common/src/video_frame.cpp
-    common/src/mjpeg_frame.cpp
 )
 
 if(ENABLE_WAYLAND_SCREEN_CAPTURE)
@@ -105,7 +116,7 @@ if(ENABLE_WAYLAND_SCREEN_CAPTURE)
         libportal libpipewire-0.3
     )
     add_library(wayland_screen_capture STATIC
-        client/src/wayland_portal_capture.cpp
+        client/src/screen/wayland_portal_capture.cpp
     )
     target_include_directories(wayland_screen_capture PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -123,13 +134,13 @@ if(ENABLE_WAYLAND_SCREEN_CAPTURE)
         wayland_screen_capture
         screen_frame_encoder
     )
-    target_sources(communication_client PRIVATE
-        client/src/screen_video_client.cpp
+    target_sources(client_application PRIVATE
+        client/src/screen/screen_video_client.cpp
     )
-    target_compile_definitions(communication_client PRIVATE
+    target_compile_definitions(client_application PRIVATE
         ENABLE_WAYLAND_SCREEN_CAPTURE
     )
-    target_link_libraries(communication_client PRIVATE
+    target_link_libraries(client_application PRIVATE
         wayland_screen_capture
         screen_frame_encoder
         video_protocol
@@ -138,9 +149,9 @@ endif()
 
 add_executable(phase6_video_capture_smoke
     tests/manual/phase6_video_capture_smoke.cpp
-    client/src/video_capture_device.cpp
-    common/src/mjpeg_frame.cpp
-    common/src/video_frame.cpp
+    client/src/video/video_capture_device.cpp
+    common/src/video/mjpeg_frame.cpp
+    common/src/video/video_frame.cpp
 )
 target_include_directories(phase6_video_capture_smoke PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -149,8 +160,8 @@ target_include_directories(phase6_video_capture_smoke PRIVATE
 
 add_executable(phase6_video_receive_smoke
     tests/manual/phase6_video_receive_smoke.cpp
-    client/src/text_client.cpp
-    common/src/video_frame.cpp
+    client/src/network/text_client.cpp
+    common/src/video/video_frame.cpp
 )
 target_include_directories(phase6_video_receive_smoke PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -158,21 +169,21 @@ target_include_directories(phase6_video_receive_smoke PRIVATE
 )
 if(ENABLE_LIVE_AUDIO_CLIENT)
     find_package(ALSA REQUIRED)
-    target_sources(communication_client PRIVATE
-        client/src/voice_client.cpp
-        client/src/voice_packet_receiver.cpp
-        client/src/audio_playback_streams.cpp
-        client/src/audio_client_session.cpp
-        common/src/audio_codec.cpp
-        common/src/audio_jitter_buffer.cpp
-        common/src/audio_stream_mixer.cpp
+    target_sources(client_application PRIVATE
+        client/src/audio/voice_client.cpp
+        client/src/audio/voice_packet_receiver.cpp
+        client/src/audio/audio_playback_streams.cpp
+        client/src/audio/audio_client_session.cpp
+        common/src/audio/audio_codec.cpp
+        common/src/audio/audio_jitter_buffer.cpp
+        common/src/audio/audio_stream_mixer.cpp
     )
-    target_include_directories(communication_client PRIVATE
+    target_include_directories(client_application PRIVATE
         ${ALSA_INCLUDE_DIRS}
         ${OPUS_INCLUDE_DIR}
     )
-    target_compile_definitions(communication_client PRIVATE ENABLE_LIVE_AUDIO_CLIENT)
-    target_link_libraries(communication_client PRIVATE
+    target_compile_definitions(client_application PRIVATE ENABLE_LIVE_AUDIO_CLIENT)
+    target_link_libraries(client_application PRIVATE
         audio_transport
         ${ALSA_LIBRARIES}
         ${OPUS_LIBRARY}
@@ -206,15 +217,15 @@ if(BUILD_TESTING)
     set_tests_properties(server_application_test PROPERTIES LABELS "architecture;unit")
 
     add_executable(phase5_voice_source_test tests/integration/phase5_voice_source_test.cpp
-        client/src/voice_packet_receiver.cpp common/src/audio_packet.cpp)
+        client/src/audio/voice_packet_receiver.cpp common/src/audio/audio_packet.cpp)
     target_include_directories(phase5_voice_source_test PRIVATE client/include server/src)
     foreach(scenario port address oversized identity)
         add_test(NAME phase5_voice_source_${scenario}_test COMMAND phase5_voice_source_test ${scenario})
         set_tests_properties(phase5_voice_source_${scenario}_test PROPERTIES LABELS "phase5;integration")
     endforeach()
     add_executable(phase5_audio_playback_test tests/unit/phase5_audio_playback_test.cpp
-        client/src/audio_playback_streams.cpp common/src/audio_codec.cpp
-        common/src/audio_jitter_buffer.cpp common/src/audio_stream_mixer.cpp)
+        client/src/audio/audio_playback_streams.cpp common/src/audio/audio_codec.cpp
+        common/src/audio/audio_jitter_buffer.cpp common/src/audio/audio_stream_mixer.cpp)
     target_include_directories(phase5_audio_playback_test PRIVATE client/include ${OPUS_INCLUDE_DIR})
     target_link_libraries(phase5_audio_playback_test PRIVATE ${OPUS_LIBRARY})
     foreach(scenario isolation expiry capacity)
@@ -222,7 +233,7 @@ if(BUILD_TESTING)
         set_tests_properties(phase5_audio_playback_${scenario}_test PROPERTIES LABELS "phase5;unit")
     endforeach()
     add_executable(phase8_video_restart_test tests/integration/phase8_video_restart_test.cpp
-        common/src/video_udp_transport.cpp common/src/video_frame.cpp)
+        common/src/network/video_udp_transport.cpp common/src/video/video_frame.cpp)
     target_include_directories(phase8_video_restart_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/server/src)
     foreach(scenario revoke endpoint close repeat)
         add_test(NAME phase8_video_restart_${scenario}_test COMMAND phase8_video_restart_test ${scenario})
@@ -237,7 +248,7 @@ if(BUILD_TESTING)
         COMMAND phase8_viewer_room_test $<TARGET_FILE:phase6_video_receive_smoke>)
     set_tests_properties(phase8_viewer_room_test PROPERTIES LABELS "phase8;integration")
     add_executable(phase8_client_registration_test
-        tests/integration/phase8_client_registration_test.cpp client/src/text_client.cpp)
+        tests/integration/phase8_client_registration_test.cpp client/src/network/text_client.cpp)
     target_include_directories(phase8_client_registration_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include ${CMAKE_CURRENT_SOURCE_DIR}/server/src)
     target_link_libraries(phase8_client_registration_test PRIVATE Threads::Threads)
@@ -247,7 +258,7 @@ if(BUILD_TESTING)
     set_tests_properties(phase8_client_registration_test phase8_client_registration_invalid_test
         phase8_client_registration_deadline_test PROPERTIES LABELS "phase8;integration")
     add_executable(phase8_client_stream_test
-        tests/integration/phase8_client_stream_test.cpp client/src/text_client.cpp)
+        tests/integration/phase8_client_stream_test.cpp client/src/network/text_client.cpp)
     target_include_directories(phase8_client_stream_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include ${CMAKE_CURRENT_SOURCE_DIR}/server/src)
     target_link_libraries(phase8_client_stream_test PRIVATE Threads::Threads)
@@ -256,11 +267,7 @@ if(BUILD_TESTING)
     set_tests_properties(phase8_client_stream_test phase8_client_deadline_test
         PROPERTIES LABELS "phase8;integration")
     add_executable(phase8_room_events_test
-        tests/integration/phase8_room_events_test.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp)
+        tests/integration/phase8_room_events_test.cpp)
     target_include_directories(phase8_room_events_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src ${LIBURING_INCLUDE_DIR})
     target_link_libraries(phase8_room_events_test PRIVATE
@@ -269,11 +276,7 @@ if(BUILD_TESTING)
     set_tests_properties(phase8_room_events_test PROPERTIES LABELS "phase8;integration")
     add_executable(phase8_five_client_test
         tests/integration/phase8_five_client_test.cpp
-        client/src/text_client.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
+        client/src/network/text_client.cpp
     )
     target_include_directories(phase8_five_client_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -294,10 +297,6 @@ if(BUILD_TESTING)
     endif()
     add_executable(phase8_room_startup_test
         tests/integration/phase8_room_startup_test.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
     )
     target_include_directories(phase8_room_startup_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -313,11 +312,7 @@ if(BUILD_TESTING)
 
     add_executable(phase8_room_media_test
         tests/integration/phase8_room_media_test.cpp
-        client/src/text_client.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
+        client/src/network/text_client.cpp
     )
     target_include_directories(phase8_room_media_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -332,11 +327,7 @@ if(BUILD_TESTING)
 
     add_executable(phase8_room_client_test
         tests/integration/phase8_room_client_test.cpp
-        client/src/text_client.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
+        client/src/network/text_client.cpp
     )
     target_include_directories(phase8_room_client_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -355,10 +346,6 @@ if(BUILD_TESTING)
 
     add_executable(phase8_room_commands_test
         tests/integration/phase8_room_commands_test.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
     )
     target_include_directories(phase8_room_commands_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -372,7 +359,7 @@ if(BUILD_TESTING)
 
     add_executable(phase8_room_membership_test
         tests/unit/phase8_room_membership_test.cpp
-        server/src/room_manager.cpp
+        server/src/rooms/room_manager.cpp
     )
     target_include_directories(phase8_room_membership_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -382,7 +369,7 @@ if(BUILD_TESTING)
 
     add_executable(phase8_room_manager_test
         tests/unit/phase8_room_manager_test.cpp
-        server/src/room_manager.cpp
+        server/src/rooms/room_manager.cpp
     )
     target_include_directories(phase8_room_manager_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -392,10 +379,6 @@ if(BUILD_TESTING)
 
     add_executable(phase1_connection_test
         tests/integration/phase1_connection_test.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
     )
     target_include_directories(phase1_connection_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -412,10 +395,6 @@ if(BUILD_TESTING)
 
     add_executable(phase2_io_uring_test
         tests/integration/phase2_io_uring_test.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
     )
     target_include_directories(phase2_io_uring_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -435,7 +414,7 @@ if(BUILD_TESTING)
 
     add_executable(phase3_chat_frame_test
         tests/unit/phase3_chat_frame_test.cpp
-        server/src/chat_protocol.cpp
+        common/src/protocol/chat_protocol.cpp
     )
     target_include_directories(phase3_chat_frame_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -445,7 +424,7 @@ if(BUILD_TESTING)
 
     add_executable(phase3_display_name_test
         tests/unit/phase3_display_name_test.cpp
-        server/src/chat_protocol.cpp
+        common/src/protocol/chat_protocol.cpp
     )
     target_include_directories(phase3_display_name_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -455,7 +434,7 @@ if(BUILD_TESTING)
 
     add_executable(phase5_audio_packet_test
         tests/unit/phase5_audio_packet_test.cpp
-        common/src/audio_packet.cpp
+        common/src/audio/audio_packet.cpp
     )
     target_include_directories(phase5_audio_packet_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/common/include
@@ -465,7 +444,7 @@ if(BUILD_TESTING)
 
     add_executable(phase5_audio_session_test
         tests/unit/phase5_audio_session_test.cpp
-        common/src/audio_session.cpp
+        common/src/audio/audio_session.cpp
     )
     target_include_directories(phase5_audio_session_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/common/include
@@ -475,7 +454,7 @@ if(BUILD_TESTING)
 
     add_executable(phase5_multi_stream_mixer_test
         tests/unit/phase5_multi_stream_mixer_test.cpp
-        common/src/audio_stream_mixer.cpp
+        common/src/audio/audio_stream_mixer.cpp
     )
     target_include_directories(phase5_multi_stream_mixer_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/common/include
@@ -486,8 +465,8 @@ if(BUILD_TESTING)
 
     add_executable(phase5_audio_resilience_test
         tests/unit/phase5_audio_resilience_test.cpp
-        common/src/audio_jitter_buffer.cpp
-        common/src/audio_stream_mixer.cpp
+        common/src/audio/audio_jitter_buffer.cpp
+        common/src/audio/audio_stream_mixer.cpp
     )
     target_include_directories(phase5_audio_resilience_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/common/include
@@ -502,8 +481,8 @@ if(BUILD_TESTING)
 
     add_executable(phase5_audio_client_session_test
         tests/unit/phase5_audio_client_session_test.cpp
-        client/src/audio_client_session.cpp
-        common/src/audio_packet.cpp
+        client/src/audio/audio_client_session.cpp
+        common/src/audio/audio_packet.cpp
     )
     target_include_directories(phase5_audio_client_session_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -514,7 +493,7 @@ if(BUILD_TESTING)
 
     add_executable(phase5_voice_registration_test
         tests/unit/phase5_voice_registration_test.cpp
-        server/src/chat_protocol.cpp
+        common/src/protocol/chat_protocol.cpp
     )
     target_include_directories(phase5_voice_registration_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -524,11 +503,7 @@ if(BUILD_TESTING)
 
     add_executable(phase5_voice_registration_integration_test
         tests/integration/phase5_voice_registration_integration_test.cpp
-        client/src/text_client.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
+        client/src/network/text_client.cpp
     )
     target_include_directories(phase5_voice_registration_integration_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -548,11 +523,7 @@ if(BUILD_TESTING)
 
     add_executable(phase5_unified_text_client_test
         tests/integration/phase5_unified_text_client_test.cpp
-        client/src/text_client.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
+        client/src/network/text_client.cpp
     )
     target_include_directories(phase5_unified_text_client_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -570,9 +541,9 @@ if(BUILD_TESTING)
 
     add_executable(phase5_udp_transport_test
         tests/integration/phase5_udp_transport_test.cpp
-        common/src/audio_packet.cpp
-        common/src/audio_session.cpp
-        common/src/audio_udp_transport.cpp
+        common/src/audio/audio_packet.cpp
+        common/src/audio/audio_session.cpp
+        common/src/network/audio_udp_transport.cpp
     )
     target_include_directories(phase5_udp_transport_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/common/include
@@ -586,11 +557,11 @@ if(BUILD_TESTING)
 
     add_executable(phase5_voice_e2e_test
         tests/integration/phase5_voice_e2e_test.cpp
-        common/src/audio_packet.cpp
-        common/src/audio_session.cpp
-        common/src/audio_udp_transport.cpp
-        common/src/audio_stream_mixer.cpp
-        common/src/audio_codec.cpp
+        common/src/audio/audio_packet.cpp
+        common/src/audio/audio_session.cpp
+        common/src/network/audio_udp_transport.cpp
+        common/src/audio/audio_stream_mixer.cpp
+        common/src/audio/audio_codec.cpp
     )
     target_include_directories(phase5_voice_e2e_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/common/include
@@ -602,7 +573,7 @@ if(BUILD_TESTING)
 
     add_executable(phase5_opus_codec_test
         tests/unit/phase5_opus_codec_test.cpp
-        common/src/audio_codec.cpp
+        common/src/audio/audio_codec.cpp
     )
     target_include_directories(phase5_opus_codec_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/common/include
@@ -614,7 +585,7 @@ if(BUILD_TESTING)
 
     add_executable(phase6_video_frame_test
         tests/unit/phase6_video_frame_test.cpp
-        common/src/video_frame.cpp
+        common/src/video/video_frame.cpp
     )
     target_include_directories(phase6_video_frame_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/common/include
@@ -624,8 +595,8 @@ if(BUILD_TESTING)
 
     add_executable(phase6_video_capture_test
         tests/unit/phase6_video_capture_test.cpp
-        client/src/video_capture_device.cpp
-        common/src/mjpeg_frame.cpp
+        client/src/video/video_capture_device.cpp
+        common/src/video/mjpeg_frame.cpp
     )
     target_include_directories(phase6_video_capture_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -636,8 +607,8 @@ if(BUILD_TESTING)
 
     add_executable(phase6_video_udp_transport_test
         tests/integration/phase6_video_udp_transport_test.cpp
-        common/src/video_frame.cpp
-        common/src/video_udp_transport.cpp
+        common/src/video/video_frame.cpp
+        common/src/network/video_udp_transport.cpp
     )
     target_include_directories(phase6_video_udp_transport_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/common/include
@@ -649,11 +620,7 @@ if(BUILD_TESTING)
 
     add_executable(phase6_video_registration_integration_test
         tests/integration/phase6_video_registration_integration_test.cpp
-        client/src/text_client.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
+        client/src/network/text_client.cpp
     )
     target_include_directories(phase6_video_registration_integration_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -674,11 +641,7 @@ if(BUILD_TESTING)
 
     add_executable(phase7_screen_share_integration_test
         tests/integration/phase7_screen_share_integration_test.cpp
-        client/src/text_client.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
+        client/src/network/text_client.cpp
     )
     target_include_directories(phase7_screen_share_integration_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -700,7 +663,7 @@ if(BUILD_TESTING)
 
     add_executable(phase6_video_control_test
         tests/unit/phase6_video_control_test.cpp
-        server/src/chat_protocol.cpp
+        common/src/protocol/chat_protocol.cpp
     )
     target_include_directories(phase6_video_control_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -710,10 +673,10 @@ if(BUILD_TESTING)
 
     add_executable(phase6_video_client_test
         tests/unit/phase6_video_client_test.cpp
-        client/src/video_client.cpp
-        client/src/video_capture_device.cpp
-        common/src/video_frame.cpp
-        common/src/mjpeg_frame.cpp
+        client/src/video/video_client.cpp
+        client/src/video/video_capture_device.cpp
+        common/src/video/video_frame.cpp
+        common/src/video/mjpeg_frame.cpp
     )
     target_include_directories(phase6_video_client_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -724,7 +687,7 @@ if(BUILD_TESTING)
 
     add_executable(phase6_mjpeg_frame_test
         tests/unit/phase6_mjpeg_frame_test.cpp
-        common/src/mjpeg_frame.cpp
+        common/src/video/mjpeg_frame.cpp
     )
     target_include_directories(phase6_mjpeg_frame_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/common/include
@@ -760,7 +723,7 @@ if(BUILD_TESTING)
 
     add_executable(phase7_video_fragmentation_test
         tests/unit/phase7_video_fragmentation_test.cpp
-        common/src/video_frame.cpp
+        common/src/video/video_frame.cpp
     )
     target_include_directories(phase7_video_fragmentation_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/common/include
@@ -781,7 +744,7 @@ if(BUILD_TESTING)
     if(ENABLE_WAYLAND_SCREEN_CAPTURE)
         add_executable(phase7_screen_video_client_test
             tests/unit/phase7_screen_video_client_test.cpp
-            client/src/screen_video_client.cpp
+            client/src/screen/screen_video_client.cpp
         )
         target_include_directories(phase7_screen_video_client_test PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/client/include
@@ -800,10 +763,6 @@ if(BUILD_TESTING)
 
     add_executable(phase3_handshake_test
         tests/integration/phase3_handshake_test.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
     )
     target_include_directories(phase3_handshake_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -820,10 +779,6 @@ if(BUILD_TESTING)
 
     add_executable(phase3_message_relay_test
         tests/integration/phase3_message_relay_test.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
     )
     target_include_directories(phase3_message_relay_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -840,10 +795,6 @@ if(BUILD_TESTING)
 
     add_executable(phase3_order_disconnect_test
         tests/integration/phase3_order_disconnect_test.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
     )
     target_include_directories(phase3_order_disconnect_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -860,10 +811,6 @@ if(BUILD_TESTING)
 
     add_executable(phase3_invalid_input_test
         tests/integration/phase3_invalid_input_test.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
     )
     target_include_directories(phase3_invalid_input_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -880,10 +827,6 @@ if(BUILD_TESTING)
 
     add_executable(phase3_slow_client_test
         tests/integration/phase3_slow_client_test.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
     )
     target_include_directories(phase3_slow_client_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -900,10 +843,6 @@ if(BUILD_TESTING)
 
     add_executable(phase4_multi_client_test
         tests/integration/phase4_multi_client_test.cpp
-        server/src/tcp_server.cpp
-        server/src/chat_protocol.cpp
-        common/src/video_udp_transport.cpp
-        common/src/video_frame.cpp
     )
     target_include_directories(phase4_multi_client_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/server/src
@@ -946,6 +885,10 @@ if(BUILD_TESTING)
 endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(server_transport PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(server_application PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(server_runtime PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(client_application PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(communication_server PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(communication_client PRIVATE -Wall -Wextra -Wpedantic)
 endif()
@@ -954,7 +897,7 @@ if(ENABLE_LIVE_AUDIO_DEMO)
     find_package(ALSA REQUIRED)
     add_executable(live_audio_loopback
         client/src/live_audio_loopback.cpp
-        common/src/audio_codec.cpp
+        common/src/audio/audio_codec.cpp
     )
     target_include_directories(live_audio_loopback PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/common/include
@@ -972,24 +915,25 @@ endif()
 
 
 # Composition dependency for each existing embedded-server executable.
-target_link_libraries(communication_server PRIVATE server_runtime)
+target_link_libraries(communication_server PRIVATE server_transport)
+target_link_libraries(communication_client PRIVATE client_application)
 if(BUILD_TESTING)
-    target_link_libraries(phase8_room_events_test PRIVATE server_runtime)
-    target_link_libraries(phase8_five_client_test PRIVATE server_runtime)
-    target_link_libraries(phase8_room_startup_test PRIVATE server_runtime)
-    target_link_libraries(phase8_room_media_test PRIVATE server_runtime)
-    target_link_libraries(phase8_room_client_test PRIVATE server_runtime)
-    target_link_libraries(phase8_room_commands_test PRIVATE server_runtime)
-    target_link_libraries(phase1_connection_test PRIVATE server_runtime)
-    target_link_libraries(phase2_io_uring_test PRIVATE server_runtime)
-    target_link_libraries(phase5_voice_registration_integration_test PRIVATE server_runtime)
-    target_link_libraries(phase5_unified_text_client_test PRIVATE server_runtime)
-    target_link_libraries(phase6_video_registration_integration_test PRIVATE server_runtime)
-    target_link_libraries(phase7_screen_share_integration_test PRIVATE server_runtime)
-    target_link_libraries(phase3_handshake_test PRIVATE server_runtime)
-    target_link_libraries(phase3_message_relay_test PRIVATE server_runtime)
-    target_link_libraries(phase3_order_disconnect_test PRIVATE server_runtime)
-    target_link_libraries(phase3_invalid_input_test PRIVATE server_runtime)
-    target_link_libraries(phase3_slow_client_test PRIVATE server_runtime)
-    target_link_libraries(phase4_multi_client_test PRIVATE server_runtime)
+    target_link_libraries(phase8_room_events_test PRIVATE server_transport)
+    target_link_libraries(phase8_five_client_test PRIVATE server_transport)
+    target_link_libraries(phase8_room_startup_test PRIVATE server_transport)
+    target_link_libraries(phase8_room_media_test PRIVATE server_transport)
+    target_link_libraries(phase8_room_client_test PRIVATE server_transport)
+    target_link_libraries(phase8_room_commands_test PRIVATE server_transport)
+    target_link_libraries(phase1_connection_test PRIVATE server_transport)
+    target_link_libraries(phase2_io_uring_test PRIVATE server_transport)
+    target_link_libraries(phase5_voice_registration_integration_test PRIVATE server_transport)
+    target_link_libraries(phase5_unified_text_client_test PRIVATE server_transport)
+    target_link_libraries(phase6_video_registration_integration_test PRIVATE server_transport)
+    target_link_libraries(phase7_screen_share_integration_test PRIVATE server_transport)
+    target_link_libraries(phase3_handshake_test PRIVATE server_transport)
+    target_link_libraries(phase3_message_relay_test PRIVATE server_transport)
+    target_link_libraries(phase3_order_disconnect_test PRIVATE server_transport)
+    target_link_libraries(phase3_invalid_input_test PRIVATE server_transport)
+    target_link_libraries(phase3_slow_client_test PRIVATE server_transport)
+    target_link_libraries(phase4_multi_client_test PRIVATE server_transport)
 endif()

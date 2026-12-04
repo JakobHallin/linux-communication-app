@@ -1,5 +1,5 @@
-#include "video_frame.h"
-#include "video_udp_transport.h"
+#include "video/video_frame.h"
+#include "network/video_udp_transport.h"
 
 #include <arpa/inet.h>
 #include "../support/check.h"

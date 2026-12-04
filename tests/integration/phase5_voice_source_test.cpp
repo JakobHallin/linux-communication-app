@@ -1,5 +1,5 @@
 #include "../support/tcp_test_support.h"
-#include "voice_packet_receiver.h"
+#include "audio/voice_packet_receiver.h"
 
 namespace {
 struct Endpoint {

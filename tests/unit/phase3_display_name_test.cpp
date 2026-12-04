@@ -1,16 +1,16 @@
-#include "chat_protocol.h"
+#include "protocol/chat_protocol.h"
 
 #include <iostream>
 
 int main() {
-    if (!server::isValidDisplayName("Alice_01")) {
+    if (!protocol::isValidDisplayName("Alice_01")) {
         std::cerr << "A valid display name was rejected\n";
         return 1;
     }
 
-    if (server::isValidDisplayName("") ||
-        server::isValidDisplayName("name with spaces") ||
-        server::isValidDisplayName("name!")) {
+    if (protocol::isValidDisplayName("") ||
+        protocol::isValidDisplayName("name with spaces") ||
+        protocol::isValidDisplayName("name!")) {
         std::cerr << "An invalid display name was accepted\n";
         return 1;
     }

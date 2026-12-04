@@ -1,5 +1,5 @@
-#include "audio_packet.h"
-#include "audio_udp_transport.h"
+#include "audio/audio_packet.h"
+#include "network/audio_udp_transport.h"
 
 #include <arpa/inet.h>
 #include "../support/check.h"

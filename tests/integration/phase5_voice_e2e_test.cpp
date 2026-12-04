@@ -1,7 +1,7 @@
-#include "audio_codec.h"
-#include "audio_packet.h"
-#include "audio_stream_mixer.h"
-#include "audio_udp_transport.h"
+#include "audio/audio_codec.h"
+#include "audio/audio_packet.h"
+#include "audio/audio_stream_mixer.h"
+#include "network/audio_udp_transport.h"
 
 #include <arpa/inet.h>
 #include "../support/check.h"

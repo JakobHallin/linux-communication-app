@@ -1,4 +1,4 @@
-#include "screen_capture_source.h"
+#include "screen/screen_capture_source.h"
 
 #include "../support/check.h"
 #include <iostream>

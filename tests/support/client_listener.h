@@ -1,6 +1,6 @@
 #pragma once
 #include "tcp_test_support.h"
-#include "text_client.h"
+#include "network/text_client.h"
 
 namespace test {
     struct Listener {

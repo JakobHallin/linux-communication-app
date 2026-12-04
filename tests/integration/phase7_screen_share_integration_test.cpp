@@ -1,7 +1,7 @@
-#include "tcp_server.h"
-#include "screen_frame_encoder.h"
-#include "text_client.h"
-#include "video_frame.h"
+#include "network/tcp_server.h"
+#include "video/screen_frame_encoder.h"
+#include "network/text_client.h"
+#include "video/video_frame.h"
 
 #include <arpa/inet.h>
 #include "../support/check.h"

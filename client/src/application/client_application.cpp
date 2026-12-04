@@ -1,17 +1,16 @@
 #include "application/client_application.h"
-#include "text_client.h"
-#include "video_client.h"
+#include "network/text_client.h"
+#include "video/video_client.h"
 #ifdef ENABLE_WAYLAND_SCREEN_CAPTURE
-#include "screen_video_client.h"
+#include "screen/screen_video_client.h"
 #endif
 #ifdef ENABLE_LIVE_AUDIO_CLIENT
-#include "voice_client.h"
+#include "audio/voice_client.h"
 #endif
 
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
-#include <iostream>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -47,8 +46,16 @@ struct ClientApplication::Impl {
         : configuration(std::move(value)), events(std::move(sinks)),
           textClient(configuration.host, configuration.port),
           session{1} {}
-    void write(const std::string& text) { events.output(text); }
-    void fail(const std::string& text) { events.error(text); }
+    template<class... Values>
+    static std::string format(const Values&... values) {
+        std::ostringstream text;
+        (text << ... << values);
+        return text.str();
+    }
+    template<class... Values>
+    void write(const Values&... values) { events.output(format(values...)); }
+    template<class... Values>
+    void fail(const Values&... values) { events.error(format(values...)); }
     bool start() {
         [[maybe_unused]] const auto& host = configuration.host;
         [[maybe_unused]] const auto& port = configuration.port;
@@ -61,25 +68,25 @@ struct ClientApplication::Impl {
         [[maybe_unused]] const auto& voicePlayback = configuration.voicePlayback;
         [[maybe_unused]] const auto& videoDevice = configuration.videoDevice;
         if (!textClient.connectToServer()) {
-            { std::ostringstream text; text << "Failed to connect to " << host << ':' << port << '\n'; fail(text.str()); }
+            fail("Failed to connect to ", host, ':', port, '\n');
             return false;
         }
         if (!textClient.sendName(name)) {
-            { std::ostringstream text; text << "Failed to send display name\n"; fail(text.str()); }
+            fail("Failed to send display name\n");
             textClient.close();
             return false;
         }
         const auto welcome = textClient.receiveLine(1000);
         if (!welcome.has_value()) {
-            { std::ostringstream text; text << "Server did not acknowledge the display name\n"; fail(text.str()); }
+            fail("Server did not acknowledge the display name\n");
             textClient.close();
             return false;
         }
 
-        { std::ostringstream text; text << *welcome << '\n'; write(text.str()); }
+        write(*welcome, '\n');
         if (initialRoom) {
             if (!textClient.joinRoom(*initialRoom)) {
-                { std::ostringstream text; text << "Failed to request startup room\n"; fail(text.str()); }
+                fail("Failed to request startup room\n");
                 return false;
             }
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
@@ -88,7 +95,7 @@ struct ClientApplication::Impl {
             while (std::chrono::steady_clock::now() < deadline) {
                 const auto response = textClient.receiveLine(250);
                 if (!response) continue;
-                { std::ostringstream text; text << *response << '\n'; write(text.str()); }
+                write(*response, '\n');
                 if (response->starts_with(acknowledgement)) {
                     joined = true;
                     break;
@@ -96,27 +103,26 @@ struct ClientApplication::Impl {
                 if (response->starts_with("ROOM_ERROR ")) break;
             }
             if (!joined) {
-                { std::ostringstream text; text << "Failed to join startup room\n"; fail(text.str()); }
+                fail("Failed to join startup room\n");
                 return false;
             }
             session.currentRoom = *initialRoom;
         } else {
-            { std::ostringstream text; text << "Connected to general.\n"; write(text.str()); }
+            write("Connected to general.\n");
         }
-        { std::ostringstream text; text << "Type messages; use /quit to disconnect.\n"
-                  << "Rooms: /rooms, /create NAME, /join ID, /leave, /who, /watch, /unwatch.\n"; write(text.str()); }
+        write("Type messages; use /quit to disconnect.\n", "Rooms: /rooms, /create NAME, /join ID, /leave, /who, /watch, /unwatch.\n");
 #ifdef ENABLE_LIVE_AUDIO_CLIENT
         if (voiceEnabled) {
             voice = std::make_unique<client::VoiceClient>(
                 host, 0, 0, 0, voiceCapture, voicePlayback);
             if (!voice->start()) {
-                { std::ostringstream text; text << "Failed to start voice UDP socket\n"; fail(text.str()); }
+                fail("Failed to start voice UDP socket\n");
                 textClient.close();
                 return false;
             }
             const auto ready = textClient.registerVoice(voice->localPort(), 1000);
             if (!ready.has_value()) {
-                { std::ostringstream text; text << "Server did not acknowledge voice registration\n"; fail(text.str()); }
+                fail("Server did not acknowledge voice registration\n");
                 voice->stop();
                 textClient.close();
                 return false;
@@ -124,12 +130,11 @@ struct ClientApplication::Impl {
             voice->setMediaPort(ready->mediaPort);
             voice->setIdentity(ready->sessionId, ready->senderId);
             voice->activate();
-            { std::ostringstream text; text << "Voice enabled (session " << ready->sessionId
-                      << ", sender " << ready->senderId << ")\n"; write(text.str()); }
+            write("Voice enabled (session ", ready->sessionId, ", sender ", ready->senderId, ")\n");
         }
 #else
         if (voiceEnabled) {
-            { std::ostringstream text; text << "Voice support is disabled; rebuild with ENABLE_LIVE_AUDIO_CLIENT=ON\n"; fail(text.str()); }
+            fail("Voice support is disabled; rebuild with ENABLE_LIVE_AUDIO_CLIENT=ON\n");
             textClient.close();
             return false;
         }
@@ -137,13 +142,13 @@ struct ClientApplication::Impl {
         if (videoEnabled) {
             video = std::make_unique<client::VideoClient>(host, videoDevice);
             if (!video->start()) {
-                { std::ostringstream text; text << "Failed to start video UDP socket\n"; fail(text.str()); }
+                fail("Failed to start video UDP socket\n");
                 textClient.close();
                 return false;
             }
             const auto ready = textClient.registerVideo(video->localPort(), 1000);
             if (!ready.has_value()) {
-                { std::ostringstream text; text << "Server did not acknowledge video registration\n"; fail(text.str()); }
+                fail("Server did not acknowledge video registration\n");
                 video->stop();
                 textClient.close();
                 return false;
@@ -151,25 +156,24 @@ struct ClientApplication::Impl {
             video->setMediaPort(ready->mediaPort);
             video->setIdentity(ready->sessionId, ready->senderId);
             if (!video->activate()) {
-                { std::ostringstream text; text << "Failed to start webcam capture: " << videoDevice << '\n'; fail(text.str()); }
+                fail("Failed to start webcam capture: ", videoDevice, '\n');
                 video->stop();
                 textClient.close();
                 return false;
             }
-            { std::ostringstream text; text << "Video enabled (session " << ready->sessionId
-                      << ", sender " << ready->senderId << ")\n"; write(text.str()); }
+            write("Video enabled (session ", ready->sessionId, ", sender ", ready->senderId, ")\n");
         }
 #ifdef ENABLE_WAYLAND_SCREEN_CAPTURE
         if (screenShareEnabled) {
             screenVideo = std::make_unique<client::ScreenVideoClient>(host);
             if (!screenVideo->start()) {
-                { std::ostringstream text; text << "Failed to start screen-share UDP socket\n"; fail(text.str()); }
+                fail("Failed to start screen-share UDP socket\n");
                 textClient.close();
                 return false;
             }
             const auto ready = textClient.registerVideo(screenVideo->localPort(), 1000);
             if (!ready.has_value()) {
-                { std::ostringstream text; text << "Server did not acknowledge screen-share registration\n"; fail(text.str()); }
+                fail("Server did not acknowledge screen-share registration\n");
                 screenVideo->stop();
                 textClient.close();
                 return false;
@@ -177,18 +181,17 @@ struct ClientApplication::Impl {
             screenVideo->setMediaPort(ready->mediaPort);
             screenVideo->setIdentity(ready->sessionId, ready->senderId);
             if (!screenVideo->activate()) {
-                { std::ostringstream text; text << "Failed to start Wayland screen capture\n"; fail(text.str()); }
+                fail("Failed to start Wayland screen capture\n");
                 screenVideo->stop();
                 textClient.close();
                 return false;
             }
-            { std::ostringstream text; text << "Screen sharing enabled (session " << ready->sessionId
-                      << ", sender " << ready->senderId << ")\n"; write(text.str()); }
+            write("Screen sharing enabled (session ", ready->sessionId, ", sender ", ready->senderId, ")\n");
         }
 #else
         if (screenShareEnabled) {
-            { std::ostringstream text; text << "Screen sharing is disabled; rebuild with "
-                         "ENABLE_WAYLAND_SCREEN_CAPTURE=ON\n"; fail(text.str()); }
+            fail("Screen sharing is disabled; rebuild with "
+                         "ENABLE_WAYLAND_SCREEN_CAPTURE=ON\n");
             textClient.close();
             return false;
         }
@@ -211,15 +214,15 @@ struct ClientApplication::Impl {
 
     struct Notice { bool error; std::string text; };
     void restartMedia(std::vector<Notice>& notices) {
-        const auto write = [&](const std::string& text) { notices.push_back({false, text}); };
-        const auto fail = [&](const std::string& text) { notices.push_back({true, text}); };
+        const auto write = [&](const auto&... values) { notices.push_back({false, format(values...)}); };
+        const auto fail = [&](const auto&... values) { notices.push_back({true, format(values...)}); };
 
         const auto awaitReady = [&](const std::string& expected) -> std::optional<client::VoiceReady> {
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
             while (std::chrono::steady_clock::now() < deadline) {
                 const auto response = textClient.receiveLine(250);
                 if (!response) continue;
-                { std::ostringstream text; text << *response << '\n'; write(text.str()); }
+                write(*response, '\n');
                 if (response->starts_with("ROOM_ERROR ")) return std::nullopt;
                 const auto ready = client::parseMediaReady(*response, expected);
                 if (ready && ready->sessionId == session.currentRoom) return ready;
@@ -237,7 +240,7 @@ struct ClientApplication::Impl {
                 voice->activate();
             } else {
                 voice->stop();
-                { std::ostringstream text; text << "Voice restart failed; switch rooms to retry.\n"; fail(text.str()); }
+                fail("Voice restart failed; switch rooms to retry.\n");
             }
         }
 #endif
@@ -251,7 +254,7 @@ struct ClientApplication::Impl {
                 if (source->activate()) return;
             }
             source->stop();
-            { std::ostringstream text; text << "Video restart failed; switch rooms to retry.\n"; fail(text.str()); }
+            fail("Video restart failed; switch rooms to retry.\n");
         };
         restartVideo(video);
 #ifdef ENABLE_WAYLAND_SCREEN_CAPTURE
@@ -265,26 +268,26 @@ struct ClientApplication::Impl {
             if (line.has_value()) {
                 std::vector<Notice> notices;
                 {
-                std::lock_guard lock(mediaMutex);
-                if (*line == "ROOM_LEFT") {
-                    pauseMedia();
-                    session.currentRoom = 0;
-                } else if (line->starts_with("ROOM_JOINED ")) {
-                    std::istringstream response(*line);
-                    std::string command;
-                    std::uint32_t destination = 0;
-                    if (response >> command >> destination && destination != session.currentRoom) {
+                    std::lock_guard lock(mediaMutex);
+                    if (*line == "ROOM_LEFT") {
                         pauseMedia();
-                        session.currentRoom = destination;
-                        restartMedia(notices);
+                        session.currentRoom = 0;
+                    } else if (line->starts_with("ROOM_JOINED ")) {
+                        std::istringstream response(*line);
+                        std::string command;
+                        std::uint32_t destination = 0;
+                        if (response >> command >> destination && destination != session.currentRoom) {
+                            pauseMedia();
+                            session.currentRoom = destination;
+                            restartMedia(notices);
+                        }
                     }
-                }
-                if (*line == "ROOM_LEFT" || line->starts_with("ROOM_JOINED ") ||
-                    line->starts_with("ROOM_ERROR ")) {
-                    session.transitionPending = false;
-                    transitionDone.notify_all();
-                }
-                notices.push_back({false, *line + "\n"});
+                    if (*line == "ROOM_LEFT" || line->starts_with("ROOM_JOINED ") ||
+                        line->starts_with("ROOM_ERROR ")) {
+                        session.transitionPending = false;
+                        transitionDone.notify_all();
+                    }
+                    notices.push_back({false, *line + "\n"});
                 }
                 // Release the lifecycle lock before presentation callbacks.
                 for (const auto& notice : notices) {
@@ -336,17 +339,17 @@ struct ClientApplication::Impl {
     }
 
     void stop() {
-    running = false;
-    if (receiver.joinable()) receiver.join();
+        running = false;
+        if (receiver.joinable()) receiver.join();
 #ifdef ENABLE_LIVE_AUDIO_CLIENT
-    if (voice) voice->stop();
+        if (voice) voice->stop();
 #endif
-    if (video) video->stop();
+        if (video) video->stop();
 #ifdef ENABLE_WAYLAND_SCREEN_CAPTURE
-    if (screenVideo) screenVideo->stop();
+        if (screenVideo) screenVideo->stop();
 #endif
-    textClient.close();
-    if (started) { write("Disconnected.\n"); started = false; }
+        textClient.close();
+        if (started) { write("Disconnected.\n"); started = false; }
     }
 };
 

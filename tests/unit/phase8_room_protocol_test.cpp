@@ -1,4 +1,4 @@
-#include "room_protocol.h"
+#include "protocol/room_protocol.h"
 #include "../support/check.h"
 
 int main() {

@@ -1,5 +1,5 @@
 #include "ui/cli/terminal_ui.h"
-#include "room_protocol.h"
+#include "protocol/room_protocol.h"
 
 #include <iostream>
 

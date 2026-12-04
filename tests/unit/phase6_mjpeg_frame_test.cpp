@@ -1,4 +1,4 @@
-#include "mjpeg_frame.h"
+#include "video/mjpeg_frame.h"
 
 #include "../support/check.h"
 #include <iostream>

@@ -1,7 +1,7 @@
-#include "text_client.h"
-#include "audio_codec.h"
-#include "audio_packet.h"
-#include "audio_stream_mixer.h"
+#include "network/text_client.h"
+#include "audio/audio_codec.h"
+#include "audio/audio_packet.h"
+#include "audio/audio_stream_mixer.h"
 
 #include <arpa/inet.h>
 #include <chrono>

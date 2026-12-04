@@ -1,6 +1,6 @@
 #pragma once
 
-#include "chat_protocol.h"
+#include "protocol/chat_protocol.h"
 #include "unique_fd.h"
 
 #include <cstdint>
@@ -17,7 +17,7 @@ namespace server {
         sockaddr_in peerAddress{};
         const std::uint64_t id;
         char buffer[1024]{};
-        ChatFrameParser parser;
+        protocol::ChatFrameParser parser;
         std::deque<std::string> outgoing;
         std::size_t outgoingBytes = 0;
         std::size_t sendOffset = 0;

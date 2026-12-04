@@ -1,8 +1,8 @@
 #pragma once
 
 #include "application/server_application.h"
-#include "audio_udp_transport.h"
-#include "video_udp_transport.h"
+#include "network/audio_udp_transport.h"
+#include "network/video_udp_transport.h"
 
 #include <atomic>
 #include <mutex>

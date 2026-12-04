@@ -1,5 +1,5 @@
-#include "wayland_portal_capture.h"
-#include "screen_frame_encoder.h"
+#include "screen/wayland_portal_capture.h"
+#include "video/screen_frame_encoder.h"
 
 #include <iostream>
 #include <chrono>

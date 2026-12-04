@@ -1,4 +1,4 @@
-#include "video_client.h"
+#include "video/video_client.h"
 
 #include "../support/check.h"
 #include <iostream>

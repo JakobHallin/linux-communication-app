@@ -1,7 +1,7 @@
 #pragma once
 
-#include "room_manager.h"
-#include "room_protocol.h"
+#include "rooms/room_manager.h"
+#include "protocol/room_protocol.h"
 
 #include <cstdint>
 #include <functional>

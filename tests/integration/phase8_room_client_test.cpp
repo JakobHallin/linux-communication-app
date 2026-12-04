@@ -1,5 +1,5 @@
 #include "../support/tcp_test_support.h"
-#include "text_client.h"
+#include "network/text_client.h"
 
 namespace {
     void expect(client::TextClient& client, const std::string& expected) {
