@@ -38,6 +38,19 @@ recursive disconnect ordering. Keep all project targets in root CMake.
 
 ## Verification policy
 
+A2/A3: application owns sessions and RoomManager; transport retains only peer,
+framing, queue and pending-I/O state. Typed synchronous actions connect domain
+decisions to delivery and media registration/revocation in ServerRuntime. The
+composition is owned by the existing TcpServer facade so in-process tests and
+the executable keep the same construction contract. MediaService owns the
+original polling worker, transports and the sole coordination registration map.
+No registration flags remain in transport or application sessions. Packet
+validation/authorization/forwarding remains in the existing UDP implementations;
+no alternate routing index or event queue was added. Register/revoke returns
+before application acknowledgement delivery. Focused socket-free tests cover
+routing, same-room/invalid joins, registration, revocation ordering, re-entrant
+disconnect and reconnect identity. They have not yet executed.
+
 A1.1 committed naming-only cleanup (e25c536). A1.2–A1.4 introduce explicit
 descriptor/ring owners, shared retention of connections by pending operations,
 generation-independent logical connection keys and an internal connection module.

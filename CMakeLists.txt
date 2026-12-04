@@ -69,6 +69,16 @@ target_include_directories(screen_frame_encoder PUBLIC
 )
 target_link_libraries(screen_frame_encoder PUBLIC JPEG::JPEG)
 
+add_library(server_application STATIC server/src/application/server_application.cpp
+    server/src/chat_protocol.cpp)
+target_include_directories(server_application PUBLIC server/src)
+target_link_libraries(server_application PUBLIC room_registry)
+
+add_library(server_runtime STATIC server/src/application/server_runtime.cpp
+    server/src/media/media_service.cpp)
+target_include_directories(server_runtime PUBLIC server/src)
+target_link_libraries(server_runtime PUBLIC server_application audio_transport Threads::Threads)
+
 add_executable(communication_server
     server/src/main.cpp
     server/src/tcp_server.cpp
@@ -180,6 +190,11 @@ target_link_libraries(communication_server PRIVATE
 )
 
 if(BUILD_TESTING)
+    add_executable(server_application_test tests/unit/server_application_test.cpp)
+    target_link_libraries(server_application_test PRIVATE server_application)
+    add_test(NAME server_application_test COMMAND server_application_test)
+    set_tests_properties(server_application_test PROPERTIES LABELS "architecture;unit")
+
     add_executable(phase5_voice_source_test tests/integration/phase5_voice_source_test.cpp
         client/src/voice_packet_receiver.cpp common/src/audio_packet.cpp)
     target_include_directories(phase5_voice_source_test PRIVATE client/include server/src)
@@ -945,3 +960,26 @@ if(ENABLE_LIVE_AUDIO_DEMO)
     endif()
 endif()
 
+
+# Composition dependency for each existing embedded-server executable.
+target_link_libraries(communication_server PRIVATE server_runtime)
+if(BUILD_TESTING)
+    target_link_libraries(phase8_room_events_test PRIVATE server_runtime)
+    target_link_libraries(phase8_five_client_test PRIVATE server_runtime)
+    target_link_libraries(phase8_room_startup_test PRIVATE server_runtime)
+    target_link_libraries(phase8_room_media_test PRIVATE server_runtime)
+    target_link_libraries(phase8_room_client_test PRIVATE server_runtime)
+    target_link_libraries(phase8_room_commands_test PRIVATE server_runtime)
+    target_link_libraries(phase1_connection_test PRIVATE server_runtime)
+    target_link_libraries(phase2_io_uring_test PRIVATE server_runtime)
+    target_link_libraries(phase5_voice_registration_integration_test PRIVATE server_runtime)
+    target_link_libraries(phase5_unified_text_client_test PRIVATE server_runtime)
+    target_link_libraries(phase6_video_registration_integration_test PRIVATE server_runtime)
+    target_link_libraries(phase7_screen_share_integration_test PRIVATE server_runtime)
+    target_link_libraries(phase3_handshake_test PRIVATE server_runtime)
+    target_link_libraries(phase3_message_relay_test PRIVATE server_runtime)
+    target_link_libraries(phase3_order_disconnect_test PRIVATE server_runtime)
+    target_link_libraries(phase3_invalid_input_test PRIVATE server_runtime)
+    target_link_libraries(phase3_slow_client_test PRIVATE server_runtime)
+    target_link_libraries(phase4_multi_client_test PRIVATE server_runtime)
+endif()

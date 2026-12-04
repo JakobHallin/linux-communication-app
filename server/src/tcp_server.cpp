@@ -1,5 +1,5 @@
 #include <tcp_server.h>
-#include <chat_protocol.h>
+#include "application/server_runtime.h"
 #include "network/connection.h"
 #include "network/io_context.h"
 
@@ -30,7 +30,16 @@ namespace server {
     };
 
     TcpServer::TcpServer(std::uint16_t port, bool bindAllInterfaces)
-        : requestedPort(port), bindAllInterfaces(bindAllInterfaces) {}
+        : requestedPort(port), bindAllInterfaces(bindAllInterfaces),
+          runtime(std::make_unique<ServerRuntime>(
+              [this](ConnectionId id, std::string message) {
+                  const auto it = connections.find(id);
+                  if (it != connections.end()) {
+                      const auto connection = it->second;
+                      enqueueMessage(*connection, std::move(message));
+                  }
+              },
+              [this](ConnectionId id) { return connections.at(id)->peerAddress; })) {}
 
     TcpServer::~TcpServer() {
         closeServer();
@@ -84,38 +93,10 @@ namespace server {
         running = true;
         std::cout << "io_uring server listening on 127.0.0.1:" << boundPort << '\n';
 
-        if (!audioTransport.start()) {
-            std::cerr << "Failed to start UDP audio transport\n";
+        if (!runtime->media.start()) {
             cleanup();
             return -1;
         }
-        std::cout << "Audio UDP relay listening on port " << audioTransport.port() << '\n';
-        if (!videoTransport.start()) {
-            std::cerr << "Failed to start UDP video transport\n";
-            cleanup();
-            return -1;
-        }
-        std::cout << "Video UDP relay listening on port " << videoTransport.port() << std::endl;
-        audioThread = std::thread([this] {
-            while (running) {
-                std::optional<media::AudioPacket> audioPacket;
-                std::optional<media::VideoFrame> videoFrame;
-                {
-                    std::lock_guard lock(audioMutex);
-                    audioPacket = audioTransport.receive(1);
-                    videoFrame = videoTransport.receive(1);
-                }
-                if (audioPacket) {
-                    std::lock_guard lock(audioMutex);
-                    audioTransport.forward(*audioPacket);
-                }
-                if (videoFrame) {
-                    std::lock_guard lock(audioMutex);
-                    videoTransport.forward(*videoFrame);
-                }
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            }
-        });
 
         if (queueAccept() < 0) {
             cleanup();
@@ -235,7 +216,7 @@ namespace server {
                     return;
                 }
                 auto connection = std::make_shared<Connection>(
-                    result, peer, nextConnectionId++, nextSenderId++);
+                    result, peer, nextConnectionId++);
                 const auto socket = connection->id;
                 {
                     std::lock_guard lock(connectionsMutex);
@@ -243,6 +224,7 @@ namespace server {
                     std::cout << "Client connected; active connections: "
                               << connections.size() << '\n';
                 }
+                runtime->application.connected(connection->id);
                 Connection* accepted = nullptr;
                 {
                     std::lock_guard lock(connectionsMutex);
@@ -309,7 +291,7 @@ namespace server {
                 std::string_view(connection.buffer, size));
 
             for (const std::string& frame : frames) {
-                if (connection.closing || !processFrame(connection, frame)) {
+                if (connection.closing || !runtime->application.frame(connection.id, frame)) {
                     return false;
                 }
             }
@@ -317,192 +299,6 @@ namespace server {
             return false;
         }
         return true;
-    }
-
-    bool TcpServer::processFrame(Connection& connection, const std::string& frame) {
-        if (!connection.identified) {
-            if (frame.rfind("NAME ", 0) != 0) {
-                return false;
-            }
-            std::string name = frame.substr(5);
-            if (!isValidDisplayName(name)) {
-                return false;
-            }
-            connection.name = std::move(name);
-            if (!rooms.join(connection.senderId, 1)) return false;
-            connection.identified = true;
-            enqueueMessage(connection, "WELCOME " + connection.name + "\n");
-            notifyRoom(1, connection.senderId, connection.name, "JOINED");
-            return true;
-        }
-
-        if (frame.starts_with("ROOM")) {
-            const auto command = room::parseCommand(frame);
-            if (command) processRoomCommand(connection, *command);
-            else enqueueMessage(connection, "ROOM_ERROR INVALID_COMMAND\n");
-            return true;
-        }
-
-        if (frame.rfind("MSG ", 0) != 0 || frame.size() == 4) {
-            if (const auto voicePort = parseVoicePort(frame); voicePort.has_value()) {
-                const auto currentRoom = rooms.roomOf(connection.senderId);
-                if (!currentRoom) {
-                    enqueueMessage(connection, "ROOM_ERROR MEDIA_UNAVAILABLE\n");
-                    return true;
-                }
-                connection.sessionId = *currentRoom;
-                sockaddr_in endpoint = connection.peerAddress;
-                endpoint.sin_port = htons(*voicePort);
-                std::uint16_t mediaPort = 0;
-                {
-                    std::lock_guard lock(audioMutex);
-                    audioTransport.registerParticipant(connection.sessionId,
-                                                       connection.senderId, endpoint);
-                    mediaPort = audioTransport.port();
-                }
-                connection.voiceRegistered = true;
-                enqueueMessage(connection, "VOICE_READY " +
-                                              std::to_string(connection.sessionId) + " " +
-                                              std::to_string(connection.senderId) + " " +
-                                              std::to_string(mediaPort) + "\n");
-                return true;
-            }
-            if (const auto videoPort = parseVideoPort(frame); videoPort.has_value()) {
-                const auto currentRoom = rooms.roomOf(connection.senderId);
-                if (!currentRoom) {
-                    enqueueMessage(connection, "ROOM_ERROR MEDIA_UNAVAILABLE\n");
-                    return true;
-                }
-                connection.sessionId = *currentRoom;
-                sockaddr_in endpoint = connection.peerAddress;
-                endpoint.sin_port = htons(*videoPort);
-                std::uint16_t mediaPort = 0;
-                {
-                    std::lock_guard lock(audioMutex);
-                    videoTransport.registerParticipant(connection.sessionId,
-                                                       connection.senderId, endpoint);
-                    mediaPort = videoTransport.port();
-                }
-                connection.videoRegistered = true;
-                enqueueMessage(connection, "VIDEO_READY " +
-                                              std::to_string(connection.sessionId) + " " +
-                                              std::to_string(connection.senderId) + " " +
-                                              std::to_string(mediaPort) + "\n");
-                return true;
-            }
-            return false;
-        }
-        if (!rooms.roomOf(connection.senderId)) {
-            enqueueMessage(connection, "ROOM_ERROR NOT_IN_ROOM\n");
-            return true;
-        }
-        broadcast(connection, "FROM " + connection.name + " " +
-                              frame.substr(4) + "\n");
-        return true;
-    }
-
-    void TcpServer::processRoomCommand(Connection& connection, const room::Command& command) {
-        switch (command.type) {
-        case room::CommandType::Watch:
-            connection.watchingRoom = true;
-            enqueueMessage(connection, "ROOM_WATCHING\n");
-            break;
-        case room::CommandType::Unwatch:
-            connection.watchingRoom = false;
-            enqueueMessage(connection, "ROOM_UNWATCHED\n");
-            break;
-        case room::CommandType::List:
-            for (const auto& listed : rooms.list()) {
-                enqueueMessage(connection, "ROOM " + std::to_string(listed.id) + " " + listed.name + "\n");
-            }
-            enqueueMessage(connection, "ROOMS_END\n");
-            break;
-        case room::CommandType::Create: {
-            const auto created = rooms.create(command.name);
-            if (created) {
-                enqueueMessage(connection, "ROOM_CREATED " + std::to_string(created->id) +
-                                          " " + created->name + "\n");
-            } else enqueueMessage(connection, "ROOM_ERROR CREATE_FAILED\n");
-            break;
-        }
-        case room::CommandType::Join: {
-            const auto destination = rooms.find(command.id);
-            if (!destination) {
-                enqueueMessage(connection, "ROOM_ERROR NOT_FOUND\n");
-            } else {
-                const auto previous = rooms.roomOf(connection.senderId);
-                if (rooms.roomOf(connection.senderId) != command.id) revokeMedia(connection);
-                rooms.join(connection.senderId, command.id);
-                enqueueMessage(connection, "ROOM_JOINED " + std::to_string(destination->id) +
-                                          " " + destination->name + "\n");
-                if (previous != command.id) {
-                    if (previous) notifyRoom(*previous, connection.senderId, connection.name, "LEFT");
-                    if (!connection.closing) notifyRoom(command.id, connection.senderId, connection.name, "JOINED");
-                }
-            }
-            break;
-        }
-        case room::CommandType::Leave: {
-            const auto previous = rooms.roomOf(connection.senderId);
-            revokeMedia(connection);
-            rooms.leave(connection.senderId);
-            enqueueMessage(connection, "ROOM_LEFT\n");
-            if (previous) notifyRoom(*previous, connection.senderId, connection.name, "LEFT");
-            break;
-        }
-        case room::CommandType::Participants: {
-            const auto current = rooms.roomOf(connection.senderId);
-            if (!current) {
-                enqueueMessage(connection, "ROOM_ERROR NOT_IN_ROOM\n");
-                break;
-            }
-            // Snapshot before enqueueing: a slow recipient can be disconnected
-            // by enqueueMessage, which mutates the connection registry.
-            std::map<std::uint32_t, std::string> names;
-            for (const auto& [socket, peer] : connections) {
-                if (peer->identified && !peer->closing && rooms.roomOf(peer->senderId) == current) {
-                    names.emplace(peer->senderId, peer->name);
-                }
-            }
-            for (const auto& [id, name] : names) {
-                enqueueMessage(connection, "PARTICIPANT " + std::to_string(id) + " " + name + "\n");
-            }
-            enqueueMessage(connection, "PARTICIPANTS_END " + std::to_string(*current) + "\n");
-            break;
-        }
-        }
-    }
-
-    void TcpServer::notifyRoom(std::uint32_t roomId, std::uint32_t participantId,
-                              const std::string& name, const std::string& event) {
-        const auto message = "ROOM_EVENT " + std::to_string(roomId) + " " + event + " " +
-                             std::to_string(participantId) + " " + name + "\n";
-        // Use descriptor snapshots and relookup: enqueueing may disconnect a slow
-        // watcher, recursively notify peers, and erase connections.
-        std::vector<std::uint64_t> recipients;
-        for (const auto& [socket, peer] : connections) {
-            if (!peer->closing && peer->watchingRoom && peer->senderId != participantId &&
-                rooms.roomOf(peer->senderId) == roomId) recipients.push_back(socket);
-        }
-        for (const auto socket : recipients) {
-            const auto peer = connections.find(socket);
-            if (peer != connections.end() && !peer->second->closing)
-                enqueueMessage(*peer->second, message);
-        }
-    }
-
-    void TcpServer::revokeMedia(Connection& connection) {
-        // Hold the relay lock across both revocations before acknowledging a
-        // membership change. forward() also rechecks authorization under it.
-        std::lock_guard lock(audioMutex);
-        if (connection.voiceRegistered) {
-            audioTransport.unregisterSender(connection.sessionId, connection.senderId);
-            connection.voiceRegistered = false;
-        }
-        if (connection.videoRegistered) {
-            videoTransport.unregisterParticipant(connection.sessionId, connection.senderId);
-            connection.videoRegistered = false;
-        }
     }
 
     void TcpServer::enqueueMessage(Connection& connection, std::string message) {
@@ -520,58 +316,29 @@ namespace server {
         }
     }
 
-    void TcpServer::broadcast(const Connection& sender, const std::string& message) {
-        std::vector<std::uint64_t> recipients;
+    void TcpServer::closeConnection(std::uint64_t id) {
+        std::shared_ptr<Connection> connection;
+        bool disconnected = false;
         {
             std::lock_guard lock(connectionsMutex);
-            for (const auto& [socket, connection] : connections) {
-                if (socket != sender.id && connection->identified &&
-                    !connection->closing &&
-                    rooms.roomOf(connection->senderId) == rooms.roomOf(sender.senderId)) {
-                    recipients.push_back(socket);
-                }
+            const auto it = connections.find(id);
+            if (it == connections.end()) return;
+            connection = it->second;
+            if (!connection->closing) {
+                connection->closing = true;
+                shutdown(connection->socket.get(), SHUT_RDWR);
+                connection->socket.reset();
+                disconnected = true;
+            }
+            if (connection->outstandingOperations == 0) {
+                std::cout << "Client disconnected; active connections: "
+                          << connections.size() - 1 << '\n';
+                connections.erase(it);
             }
         }
-        for (const auto socket : recipients) {
-            const auto recipient = connections.find(socket);
-            if (recipient != connections.end() && !recipient->second->closing)
-                enqueueMessage(*recipient->second, message);
-        }
-    }
-
-    void TcpServer::closeConnection(std::uint64_t socket) {
-        std::unique_lock lock(connectionsMutex);
-        auto connection = connections.find(socket);
-        if (connection == connections.end()) {
-            return;
-        }
-        Connection& client = *connection->second;
-        const auto previous = rooms.roomOf(client.senderId);
-        const auto participantId = client.senderId;
-        const auto name = client.name;
-        rooms.leave(client.senderId);
-        if (client.voiceRegistered) {
-            std::lock_guard audioLock(audioMutex);
-            audioTransport.unregisterSender(client.sessionId, client.senderId);
-            client.voiceRegistered = false;
-        }
-        if (client.videoRegistered) {
-            std::lock_guard mediaLock(audioMutex);
-            videoTransport.unregisterParticipant(client.sessionId, client.senderId);
-            client.videoRegistered = false;
-        }
-        if (!client.closing) {
-            client.closing = true;
-            shutdown(client.socket.get(), SHUT_RDWR);
-            client.socket.reset();
-        }
-        if (client.outstandingOperations == 0) {
-            std::cout << "Client disconnected; active connections: "
-                      << connections.size() - 1 << '\n';
-            connections.erase(connection);
-        }
-        lock.unlock();
-        if (previous) notifyRoom(*previous, participantId, name, "LEFT");
+        // Synchronous delivery can recursively disconnect other recipients.
+        // Never hold the transport registry lock while entering application code.
+        if (disconnected) runtime->application.disconnected(id);
     }
 
     void TcpServer::closeServer() {
@@ -580,28 +347,11 @@ namespace server {
 
     void TcpServer::cleanup() {
         running = false;
-        if (audioThread.joinable()) {
-            audioThread.join();
-        }
-        {
-            std::lock_guard audioLock(audioMutex);
-            audioTransport.close();
-            videoTransport.close();
-        }
+        runtime->media.stop();
+        runtime->application.clear();
         {
             std::lock_guard lock(connectionsMutex);
-            for (const auto& [socket, connection] : connections) {
-                rooms.leave(connection->senderId);
-                if (connection->voiceRegistered) {
-                    std::lock_guard audioLock(audioMutex);
-                    audioTransport.unregisterSender(connection->sessionId,
-                                                    connection->senderId);
-                }
-                if (connection->videoRegistered) {
-                    std::lock_guard audioLock(audioMutex);
-                    videoTransport.unregisterParticipant(connection->sessionId,
-                                                         connection->senderId);
-                }
+            for (const auto& [id, connection] : connections) {
                 if (!connection->closing) {
                     connection->closing = true;
                     shutdown(connection->socket.get(), SHUT_RDWR);
@@ -627,13 +377,11 @@ namespace server {
     }
 
     std::uint16_t TcpServer::mediaPort() const {
-        std::lock_guard lock(audioMutex);
-        return audioTransport.port();
+        return runtime->media.audioPort();
     }
 
     std::uint16_t TcpServer::videoMediaPort() const {
-        std::lock_guard lock(audioMutex);
-        return videoTransport.port();
+        return runtime->media.videoPort();
     }
 
     std::size_t TcpServer::activeConnectionCount() const {
