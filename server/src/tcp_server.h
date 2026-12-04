@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include <thread>
 
+#include "network/unique_fd.h"
 #include "audio_udp_transport.h"
 #include "video_udp_transport.h"
 #include "room_manager.h"
@@ -20,6 +21,8 @@
 struct io_uring;
 
 namespace server {
+    struct Connection;
+    class IoContext;
     class TcpServer {
     public:
         explicit TcpServer(std::uint16_t port = 8080,
@@ -36,13 +39,12 @@ namespace server {
         std::size_t activeConnectionCount() const;
 
     private:
-        struct Connection;
         struct Operation;
 
         int queueAccept();
         int queueReceive(Connection& connection);
         int queueSend(Connection& connection);
-        void closeConnection(int socket);
+        void closeConnection(std::uint64_t socket);
         void revokeMedia(Connection& connection);
         void notifyRoom(std::uint32_t roomId, std::uint32_t participantId,
                         const std::string& name, const std::string& event);
@@ -54,15 +56,17 @@ namespace server {
         void processCompletion(Operation* operation, int result);
         void cleanup();
 
-        int serverSocket = -1;
+        UniqueFd serverSocket;
         std::uint16_t requestedPort;
         bool bindAllInterfaces;
         std::atomic<std::uint16_t> boundPort{0};
         std::atomic<std::uint32_t> nextSenderId{1};
+        std::uint64_t nextConnectionId = 1;
         std::atomic<bool> running{false};
-        io_uring* ring = nullptr;
-        std::unordered_map<int, std::unique_ptr<Connection>> connections;
-        std::unordered_set<Operation*> pendingOperations;
+        std::unique_ptr<IoContext> io;
+        io_uring* ring = nullptr; // borrowed from io
+        std::unordered_map<std::uint64_t, std::shared_ptr<Connection>> connections;
+        std::unordered_map<Operation*, std::unique_ptr<Operation>> pendingOperations;
         RoomManager rooms;
         mutable std::mutex connectionsMutex;
         media::AudioUdpTransport audioTransport;

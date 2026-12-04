@@ -1,5 +1,7 @@
 #include <tcp_server.h>
 #include <chat_protocol.h>
+#include "network/connection.h"
+#include "network/io_context.h"
 
 #include <liburing.h>
 
@@ -20,34 +22,11 @@ namespace server {
         constexpr std::size_t maximumOutgoingBytes = 64 * 1024;
     }
 
-    struct TcpServer::Connection {
-        Connection(int socket, const sockaddr_in& peer, std::uint32_t sender)
-            : socket(socket), peerAddress(peer), senderId(sender) {}
-
-        int socket;
-        sockaddr_in peerAddress{};
-        std::uint32_t sessionId = 1;
-        std::uint32_t senderId;
-        char buffer[1024]{};
-        ChatFrameParser parser;
-        std::string name;
-        std::deque<std::string> outgoing;
-        std::size_t outgoingBytes = 0;
-        bool identified = false;
-        bool watchingRoom = false;
-        bool voiceRegistered = false;
-        bool videoRegistered = false;
-        std::size_t sendOffset = 0;
-        bool sendInFlight = false;
-        bool closing = false;
-        std::size_t outstandingOperations = 0;
-    };
-
     struct TcpServer::Operation {
         enum class Type { Accept, Receive, Send };
 
         Type type;
-        Connection* connection = nullptr;
+        std::shared_ptr<Connection> connection;
     };
 
     TcpServer::TcpServer(std::uint16_t port, bool bindAllInterfaces)
@@ -59,24 +38,25 @@ namespace server {
     }
 
     int TcpServer::start() {
-        ring = new io_uring{};
-        int result = io_uring_queue_init(64, ring, 0);
+        io = std::make_unique<IoContext>();
+        int result = io->initialize();
+        ring = io->get();
         if (result < 0) {
             std::cerr << "Failed to initialize io_uring: " << std::strerror(-result) << '\n';
-            delete ring;
+            io.reset();
             ring = nullptr;
             return -1;
         }
 
-        serverSocket = socket(AF_INET, SOCK_STREAM, 0);
-        if (serverSocket < 0) {
+        serverSocket.reset(socket(AF_INET, SOCK_STREAM, 0));
+        if (serverSocket.get() < 0) {
             std::cerr << "Failed to create socket: " << std::strerror(errno) << '\n';
             cleanup();
             return -1;
         }
 
         int reuseAddress = 1;
-        setsockopt(serverSocket, SOL_SOCKET, SO_REUSEADDR,
+        setsockopt(serverSocket.get(), SOL_SOCKET, SO_REUSEADDR,
                    &reuseAddress, sizeof(reuseAddress));
 
         sockaddr_in address{};
@@ -85,15 +65,15 @@ namespace server {
             bindAllInterfaces ? INADDR_ANY : INADDR_LOOPBACK);
         address.sin_port = htons(requestedPort);
 
-        if (bind(serverSocket, reinterpret_cast<sockaddr*>(&address),
-                 sizeof(address)) < 0 || listen(serverSocket, 2) < 0) {
+        if (bind(serverSocket.get(), reinterpret_cast<sockaddr*>(&address),
+                 sizeof(address)) < 0 || listen(serverSocket.get(), 2) < 0) {
             std::cerr << "Failed to bind/listen: " << std::strerror(errno) << '\n';
             cleanup();
             return -1;
         }
 
         socklen_t addressLength = sizeof(address);
-        if (getsockname(serverSocket, reinterpret_cast<sockaddr*>(&address),
+        if (getsockname(serverSocket.get(), reinterpret_cast<sockaddr*>(&address),
                         &addressLength) < 0) {
             std::cerr << "Failed to read server port: " << std::strerror(errno) << '\n';
             cleanup();
@@ -174,13 +154,14 @@ namespace server {
         }
 
         auto* operation = new Operation{Operation::Type::Accept};
-        pendingOperations.insert(operation);
-        io_uring_prep_accept(submission, serverSocket, nullptr, nullptr, 0);
+        pendingOperations.emplace(operation, std::unique_ptr<Operation>(operation));
+        io_uring_prep_accept(submission, serverSocket.get(), nullptr, nullptr, 0);
         io_uring_sqe_set_data(submission, operation);
         int result = io_uring_submit(ring);
         if (result <= 0) {
-            pendingOperations.erase(operation);
-            delete operation;
+            // A published SQE may still reference this operation. Retain it and
+            // its buffers until terminal completion or explicit ring teardown.
+            running = false;
         }
         return result <= 0 ? (result < 0 ? result : -EIO) : 0;
     }
@@ -191,17 +172,17 @@ namespace server {
             return -ENOSPC;
         }
 
-        auto* operation = new Operation{Operation::Type::Receive, &connection};
-        pendingOperations.insert(operation);
+        auto* operation = new Operation{Operation::Type::Receive, connections.at(connection.id)};
+        pendingOperations.emplace(operation, std::unique_ptr<Operation>(operation));
         ++connection.outstandingOperations;
-        io_uring_prep_recv(submission, connection.socket, connection.buffer,
+        io_uring_prep_recv(submission, connection.socket.get(), connection.buffer,
                            sizeof(connection.buffer), 0);
         io_uring_sqe_set_data(submission, operation);
         int result = io_uring_submit(ring);
         if (result <= 0) {
-            pendingOperations.erase(operation);
-            --connection.outstandingOperations;
-            delete operation;
+            // A published SQE may still reference this operation. Retain it and
+            // its buffers until terminal completion or explicit ring teardown.
+            running = false;
         }
         return result <= 0 ? (result < 0 ? result : -EIO) : 0;
     }
@@ -217,21 +198,20 @@ namespace server {
             return -ENOSPC;
         }
 
-        auto* operation = new Operation{Operation::Type::Send, &connection};
-        pendingOperations.insert(operation);
+        auto* operation = new Operation{Operation::Type::Send, connections.at(connection.id)};
+        pendingOperations.emplace(operation, std::unique_ptr<Operation>(operation));
         ++connection.outstandingOperations;
         connection.sendInFlight = true;
         const std::string& message = connection.outgoing.front();
-        io_uring_prep_send(submission, connection.socket,
+        io_uring_prep_send(submission, connection.socket.get(),
                            message.data() + connection.sendOffset,
                            message.size() - connection.sendOffset, 0);
         io_uring_sqe_set_data(submission, operation);
         int result = io_uring_submit(ring);
         if (result <= 0) {
-            pendingOperations.erase(operation);
-            --connection.outstandingOperations;
-            connection.sendInFlight = false;
-            delete operation;
+            // A published SQE may still reference this operation. Retain it and
+            // its buffers until terminal completion or explicit ring teardown.
+            running = false;
         }
         return result <= 0 ? (result < 0 ? result : -EIO) : 0;
     }
@@ -241,10 +221,11 @@ namespace server {
             return;
         }
 
+        auto ownedOperation = std::move(pendingOperations.at(operation));
         pendingOperations.erase(operation);
 
         if (operation->type == Operation::Type::Accept) {
-            delete operation;
+            ownedOperation.reset();
             if (result >= 0) {
                 sockaddr_in peer{};
                 socklen_t peerLength = sizeof(peer);
@@ -253,12 +234,12 @@ namespace server {
                     close(result);
                     return;
                 }
-                auto connection = std::make_unique<Connection>(
-                    result, peer, nextSenderId++);
-                int socket = connection->socket;
+                auto connection = std::make_shared<Connection>(
+                    result, peer, nextConnectionId++, nextSenderId++);
+                const auto socket = connection->id;
                 {
                     std::lock_guard lock(connectionsMutex);
-                    connections.emplace(socket, std::move(connection));
+                    connections.emplace(socket, connection);
                     std::cout << "Client connected; active connections: "
                               << connections.size() << '\n';
                 }
@@ -280,33 +261,33 @@ namespace server {
             return;
         }
 
-        Connection* connection = operation->connection;
+        auto connection = operation->connection;
         Operation::Type type = operation->type;
         if (connection != nullptr) {
             --connection->outstandingOperations;
         }
-        delete operation;
+        ownedOperation.reset();
 
         if (connection == nullptr) {
             return;
         }
 
         if (connection->closing || result <= 0) {
-            closeConnection(connection->socket);
+            closeConnection(connection->id);
             return;
         }
 
         if (type == Operation::Type::Receive) {
             if (!handleReceived(*connection, static_cast<std::size_t>(result))) {
-                closeConnection(connection->socket);
-            } else if (queueReceive(*connection) < 0) {
-                closeConnection(connection->socket);
+                closeConnection(connection->id);
+            } else if (!connection->closing && queueReceive(*connection) < 0) {
+                closeConnection(connection->id);
             }
         } else {
             connection->sendOffset += static_cast<std::size_t>(result);
             if (connection->sendOffset < connection->outgoing.front().size()) {
                 if (queueSend(*connection) < 0) {
-                    closeConnection(connection->socket);
+                    closeConnection(connection->id);
                 }
             } else {
                 connection->outgoingBytes -= connection->outgoing.front().size();
@@ -315,7 +296,7 @@ namespace server {
                 connection->sendInFlight = false;
                 if (!connection->outgoing.empty()) {
                     if (queueSend(*connection) < 0) {
-                        closeConnection(connection->socket);
+                        closeConnection(connection->id);
                     }
                 }
             }
@@ -328,7 +309,7 @@ namespace server {
                 std::string_view(connection.buffer, size));
 
             for (const std::string& frame : frames) {
-                if (!processFrame(connection, frame)) {
+                if (connection.closing || !processFrame(connection, frame)) {
                     return false;
                 }
             }
@@ -498,7 +479,7 @@ namespace server {
                              std::to_string(participantId) + " " + name + "\n";
         // Use descriptor snapshots and relookup: enqueueing may disconnect a slow
         // watcher, recursively notify peers, and erase connections.
-        std::vector<int> recipients;
+        std::vector<std::uint64_t> recipients;
         for (const auto& [socket, peer] : connections) {
             if (!peer->closing && peer->watchingRoom && peer->senderId != participantId &&
                 rooms.roomOf(peer->senderId) == roomId) recipients.push_back(socket);
@@ -529,22 +510,22 @@ namespace server {
             return;
         }
         if (message.size() > maximumOutgoingBytes - connection.outgoingBytes) {
-            closeConnection(connection.socket);
+            closeConnection(connection.id);
             return;
         }
         connection.outgoingBytes += message.size();
         connection.outgoing.push_back(std::move(message));
         if (!connection.sendInFlight && queueSend(connection) < 0) {
-            closeConnection(connection.socket);
+            closeConnection(connection.id);
         }
     }
 
     void TcpServer::broadcast(const Connection& sender, const std::string& message) {
-        std::vector<int> recipients;
+        std::vector<std::uint64_t> recipients;
         {
             std::lock_guard lock(connectionsMutex);
             for (const auto& [socket, connection] : connections) {
-                if (socket != sender.socket && connection->identified &&
+                if (socket != sender.id && connection->identified &&
                     !connection->closing &&
                     rooms.roomOf(connection->senderId) == rooms.roomOf(sender.senderId)) {
                     recipients.push_back(socket);
@@ -558,7 +539,7 @@ namespace server {
         }
     }
 
-    void TcpServer::closeConnection(int socket) {
+    void TcpServer::closeConnection(std::uint64_t socket) {
         std::unique_lock lock(connectionsMutex);
         auto connection = connections.find(socket);
         if (connection == connections.end()) {
@@ -581,8 +562,8 @@ namespace server {
         }
         if (!client.closing) {
             client.closing = true;
-            shutdown(client.socket, SHUT_RDWR);
-            close(client.socket);
+            shutdown(client.socket.get(), SHUT_RDWR);
+            client.socket.reset();
         }
         if (client.outstandingOperations == 0) {
             std::cout << "Client disconnected; active connections: "
@@ -623,23 +604,18 @@ namespace server {
                 }
                 if (!connection->closing) {
                     connection->closing = true;
-                    shutdown(socket, SHUT_RDWR);
-                    close(socket);
+                    shutdown(connection->socket.get(), SHUT_RDWR);
+                    connection->socket.reset();
                 }
             }
         }
-        if (serverSocket >= 0) {
-            shutdown(serverSocket, SHUT_RDWR);
-            close(serverSocket);
-            serverSocket = -1;
+        if (serverSocket.get() >= 0) {
+            shutdown(serverSocket.get(), SHUT_RDWR);
+            serverSocket.reset();
         }
         if (ring != nullptr) {
-            io_uring_queue_exit(ring);
-            delete ring;
+            io.reset();
             ring = nullptr;
-        }
-        for (Operation* operation : pendingOperations) {
-            delete operation;
         }
         pendingOperations.clear();
         std::lock_guard lock(connectionsMutex);

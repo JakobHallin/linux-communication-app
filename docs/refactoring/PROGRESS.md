@@ -38,6 +38,15 @@ recursive disconnect ordering. Keep all project targets in root CMake.
 
 ## Verification policy
 
+A1.1 committed naming-only cleanup (e25c536). A1.2–A1.4 introduce explicit
+descriptor/ring owners, shared retention of connections by pending operations,
+generation-independent logical connection keys and an internal connection module.
+Session fields remain temporarily in that module until A2. A published SQE's
+metadata is retained on submission failure rather than freed while referenced;
+the loop stops and explicitly tears down the ring before freeing buffers.
+Editor diagnostics reported no errors; compilation/runtime remain unexecuted
+because of the baseline tooling failure. Whitespace checks passed.
+
 Fresh compilation, automated regression and optional feature builds are required
 for acceptance. Record unavailable checks as unexecuted. Source review alone is
 not proof that behavior is preserved. No performance claim is made.
