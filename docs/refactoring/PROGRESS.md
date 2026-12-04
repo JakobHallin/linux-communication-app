@@ -2,6 +2,12 @@
 
 ## Current status
 
+**Accepted for the user's current setup on 2026-12-04.** The user confirmed that
+tests work and instructed us to accept that result and move on. A6.3 handover is
+finalized in [ARCHITECTURE.md](./ARCHITECTURE.md). The architecture refactoring is
+closed with the verification exceptions below; no additional features are part
+of this plan.
+
 The initializer warning is fixed in commit `6407787`. Inspection of the local
 `build/Testing/Temporary/LastTest.log` from 2026-12-04 18:29 CET found 78 test
 records, all passed, including idle/accept/receive/send I/O lifetime scenarios,
@@ -12,8 +18,9 @@ is dated 2026-11-09 and does not describe this run.
 This is an observed historical local run, not a fresh run executed by the agent
 or proof of a clean build. Agent CMake integration still fails without compiler
 output. Fresh baseline/final builds, optional feature configurations, sanitizers
-and hardware acceptance remain open. No application source changes were needed
-during this follow-up review.
+and hardware acceptance remain unverified and are deferred by the user's
+acceptance decision. They are not recorded as passed. No application source
+changes were needed during this follow-up review or handover closure.
 
 ## Authorization and baseline
 
@@ -73,7 +80,7 @@ common-to-executable includes or application-to-I/O includes were found in the
 static source scan. Whitespace checks and editor problem queries passed. This
 does not substitute for compiler or runtime verification.
 
-## Remaining acceptance
+## Verification history and deferred checks
 
 Follow-up verification: the explicit empty Operation connection initializer is
 already present in commit `6407787`. Another CMake Tools build attempt returned
@@ -98,9 +105,9 @@ option and test-registration inventories were also compared.
   ASan/UBSan and relevant thread checks remain unexecuted for the same reason.
 - Live ALSA/V4L2/Wayland, Docker and LAN acceptance have not run.
 - A6.1/A6.3: source boundary review and architecture handover are recorded in
-  [ARCHITECTURE.md](./ARCHITECTURE.md); runtime acceptance remains open. Do not mark
-  the entire plan accepted or claim behavioral equivalence from these static
-  results alone.
+  [ARCHITECTURE.md](./ARCHITECTURE.md) and accepted for the current setup based on
+  the user's reported passing tests. This acceptance does not turn the deferred
+  checks into verified results or establish behavior in other configurations.
 
 Known lifecycle corrections are explicit: logical connection keys avoid descriptor
 reuse collisions; failed submissions retain SQE metadata and stop further
@@ -175,6 +182,7 @@ the loop stops and explicitly tears down the ring before freeing buffers.
 Editor diagnostics reported no errors; compilation/runtime remain unexecuted
 because of the baseline tooling failure. Whitespace checks passed.
 
-Fresh compilation, automated regression and optional feature builds are required
-for acceptance. Record unavailable checks as unexecuted. Source review alone is
-not proof that behavior is preserved. No performance claim is made.
+The original verification protocol called for fresh compilation, automated
+regression and optional feature builds. The user accepted the current setup
+without further checks; unavailable checks remain unexecuted. Source review
+alone is not proof that behavior is preserved. No performance claim is made.

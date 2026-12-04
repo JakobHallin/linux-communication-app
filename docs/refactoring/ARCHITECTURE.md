@@ -1,9 +1,11 @@
 # Architecture handover
 
-Implementation and static review: 2026-12-04. **Runtime acceptance is open:**
-fresh builds, automated tests, optional configurations and sanitizer runs could
-not execute through the available agent integration. See [progress and exact
-limitations](./PROGRESS.md). A subsequently inspected local default-suite log
+Implementation, static review and handover: 2026-12-04. **Accepted for the user's
+current setup:** the user confirmed passing tests and accepted completion
+without additional verification. Fresh builds, optional configurations and
+sanitizer runs could not execute through the available agent integration and
+remain deferred, not passed. See [progress and exact limitations](./PROGRESS.md).
+A subsequently inspected local default-suite log
 records 78/78 passes on 2026-12-04 at 18:29 CET, including the seven new cases.
 That historical record does not establish a fresh agent-run or clean build.
 
@@ -164,9 +166,10 @@ Seven new test cases cover application routing/lifecycle, CLI parsing, media
 policy, and idle/accept/receive/send I/O teardown. The existing suite retains
 partial frames/sends, slow peers, churn, rooms, registration, media isolation,
 reconnect and optional media scenarios. The local default-suite record reports
-all 78 tests passed; the agent has not executed a fresh verification run. Final
-acceptance requires the fresh baseline and final suite,
-optional audio/screen builds, relevant sanitizers, and separate hardware checks.
+all 78 tests passed; the agent has not executed a fresh verification run. The
+user accepted that result for the current setup. Fresh baseline/final builds,
+optional audio/screen builds, sanitizers and separate hardware checks remain
+unverified follow-up work rather than blockers to this accepted handover.
 
 Event-driven UDP, fragment relay optimization, sustained-load tuning, new
 features and optional CMake modularization remain future projects. Observed
