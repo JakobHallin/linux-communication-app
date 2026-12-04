@@ -7,6 +7,7 @@ namespace server {
     MediaService::~MediaService() { stop(); }
 
     bool MediaService::start() {
+        std::lock_guard lock(mutex);
         if (!audio.start()) {
             std::cerr << "Failed to start UDP audio transport\n";
             return false;
@@ -49,8 +50,8 @@ namespace server {
     std::uint16_t MediaService::registerMedia(const RegisterMedia& request, sockaddr_in endpoint) {
         endpoint.sin_port = htons(request.port);
         std::lock_guard lock(mutex);
-        auto [it, inserted] = registrations.try_emplace(request.connection,
-            Registration{request.room, request.participant});
+        auto it = registrations.try_emplace(request.connection,
+            Registration{request.room, request.participant}).first;
         auto& registration = it->second;
         if (request.kind == RegisterMedia::Kind::Voice) {
             audio.registerParticipant(request.room, request.participant, endpoint);

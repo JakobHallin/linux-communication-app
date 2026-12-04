@@ -6,12 +6,10 @@
 #include <liburing.h>
 
 #include <cerrno>
-#include <chrono>
 #include <cstring>
-#include <deque>
 #include <iostream>
+#include <algorithm>
 #include <string_view>
-#include <vector>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <thread>
@@ -27,6 +25,7 @@ namespace server {
 
         Type type;
         std::shared_ptr<Connection> connection;
+        bool submitted = false;
     };
 
     TcpServer::TcpServer(std::uint16_t port, bool bindAllInterfaces)
@@ -47,6 +46,7 @@ namespace server {
     }
 
     int TcpServer::start() {
+        submissionFailed = false;
         io = std::make_unique<IoContext>();
         int result = io->initialize();
         ring = io->get();
@@ -129,6 +129,7 @@ namespace server {
     }
 
     int TcpServer::queueAccept() {
+        if (submissionFailed) return -EIO;
         io_uring_sqe* submission = io_uring_get_sqe(ring);
         if (submission == nullptr) {
             return -ENOSPC;
@@ -138,16 +139,11 @@ namespace server {
         pendingOperations.emplace(operation, std::unique_ptr<Operation>(operation));
         io_uring_prep_accept(submission, serverSocket.get(), nullptr, nullptr, 0);
         io_uring_sqe_set_data(submission, operation);
-        int result = io_uring_submit(ring);
-        if (result <= 0) {
-            // A published SQE may still reference this operation. Retain it and
-            // its buffers until terminal completion or explicit ring teardown.
-            running = false;
-        }
-        return result <= 0 ? (result < 0 ? result : -EIO) : 0;
+        return submit(*operation);
     }
 
     int TcpServer::queueReceive(Connection& connection) {
+        if (submissionFailed) return -EIO;
         io_uring_sqe* submission = io_uring_get_sqe(ring);
         if (submission == nullptr) {
             return -ENOSPC;
@@ -159,16 +155,11 @@ namespace server {
         io_uring_prep_recv(submission, connection.socket.get(), connection.buffer,
                            sizeof(connection.buffer), 0);
         io_uring_sqe_set_data(submission, operation);
-        int result = io_uring_submit(ring);
-        if (result <= 0) {
-            // A published SQE may still reference this operation. Retain it and
-            // its buffers until terminal completion or explicit ring teardown.
-            running = false;
-        }
-        return result <= 0 ? (result < 0 ? result : -EIO) : 0;
+        return submit(*operation);
     }
 
     int TcpServer::queueSend(Connection& connection) {
+        if (submissionFailed) return -EIO;
         if (connection.outgoing.empty()) {
             connection.sendInFlight = false;
             return 0;
@@ -188,13 +179,49 @@ namespace server {
                            message.data() + connection.sendOffset,
                            message.size() - connection.sendOffset, 0);
         io_uring_sqe_set_data(submission, operation);
-        int result = io_uring_submit(ring);
+        return submit(*operation);
+    }
+
+    int TcpServer::submit(Operation& operation) {
+        // No SQPOLL, batching or linked requests: each call publishes one SQE.
+        // Once submission fails, never submit another SQE on this ring. This
+        // keeps a failed-but-published entry from becoming live unexpectedly.
+        const int result = io_uring_submit(ring);
+        operation.submitted = result > 0;
         if (result <= 0) {
-            // A published SQE may still reference this operation. Retain it and
-            // its buffers until terminal completion or explicit ring teardown.
+            submissionFailed = true;
             running = false;
+            return result < 0 ? result : -EIO;
         }
-        return result <= 0 ? (result < 0 ? result : -EIO) : 0;
+        return 0;
+    }
+
+    void TcpServer::drainOperations() {
+        // All socket directions, including the listener, have been shut down.
+        // Drain their terminal completions before releasing their buffers. This
+        // also closes accepted descriptors whose CQEs raced with shutdown.
+        while (std::any_of(pendingOperations.begin(), pendingOperations.end(),
+                           [](const auto& entry) { return entry.second->submitted; })) {
+            io_uring_cqe* completion = nullptr;
+            // Unlike the timeout helper on older kernels, this wait never
+            // needs to publish an internal timeout SQE after submit failure.
+            const int result = io_uring_wait_cqe(ring, &completion);
+            if (result < 0) {
+                // EINTR/timeout and a transient wait failure do not make a
+                // live buffer safe to free. Continue waiting for terminal CQEs.
+                if (result != -ETIME && result != -EINTR) std::this_thread::yield();
+                continue;
+            }
+            auto* operation = static_cast<Operation*>(io_uring_cqe_get_data(completion));
+            const int operationResult = completion->res;
+            io_uring_cqe_seen(ring, completion);
+            const auto found = pendingOperations.find(operation);
+            if (found == pendingOperations.end()) continue;
+            if (operation->type == Operation::Type::Accept && operationResult >= 0)
+                ::close(operationResult);
+            if (operation->connection) --operation->connection->outstandingOperations;
+            pendingOperations.erase(found);
+        }
     }
 
     void TcpServer::processCompletion(Operation* operation, int result) {
@@ -364,6 +391,7 @@ namespace server {
             serverSocket.reset();
         }
         if (ring != nullptr) {
+            drainOperations();
             io.reset();
             ring = nullptr;
         }

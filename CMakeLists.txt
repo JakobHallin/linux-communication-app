@@ -205,6 +205,19 @@ target_link_libraries(communication_server PRIVATE
 )
 
 if(BUILD_TESTING)
+    add_executable(media_routing_test tests/unit/media_routing_test.cpp)
+    add_test(NAME media_routing_test COMMAND media_routing_test)
+    set_tests_properties(media_routing_test PROPERTIES LABELS "architecture;unit")
+
+    add_executable(server_io_lifetime_test tests/integration/server_io_lifetime_test.cpp)
+    target_link_libraries(server_io_lifetime_test PRIVATE server_transport Threads::Threads)
+    target_include_directories(server_io_lifetime_test PRIVATE ${LIBURING_INCLUDE_DIR})
+    target_link_options(server_io_lifetime_test PRIVATE "-Wl,--wrap=io_uring_submit")
+    foreach(scenario idle accept receive send)
+        add_test(NAME server_io_lifetime_${scenario}_test COMMAND server_io_lifetime_test ${scenario})
+        set_tests_properties(server_io_lifetime_${scenario}_test PROPERTIES LABELS "architecture;integration")
+    endforeach()
+
     add_executable(client_cli_test tests/unit/client_cli_test.cpp
         client/src/ui/cli/arguments.cpp client/src/ui/cli/commands.cpp)
     target_include_directories(client_cli_test PRIVATE client/include)

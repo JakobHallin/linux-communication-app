@@ -104,13 +104,7 @@ namespace media {
             if (!packet || !sessions.accepts(*packet)) continue;
             // Server registrations bind the claimed identity to its UDP source.
             // registerSender alone remains available for endpoint-free transport use.
-            const auto session = endpoints.find(packet->sessionId);
-            if (session != endpoints.end()) {
-                const auto sender = session->second.find(packet->senderId);
-                if (sender != session->second.end() &&
-                    (sender->second.sin_addr.s_addr != source.sin_addr.s_addr ||
-                     sender->second.sin_port != source.sin_port)) continue;
-            }
+            if (!allowsMediaSource(endpoints, packet->sessionId, packet->senderId, source, true)) continue;
             return packet;
         }
     }
@@ -124,8 +118,7 @@ namespace media {
         if (bytes.empty()) return 0;
 
         std::size_t forwarded = 0;
-        for (const auto& [participantId, endpoint] : session->second) {
-            if (participantId == packet.senderId) continue;
+        for (const auto& endpoint : mediaRecipients(endpoints, packet.sessionId, packet.senderId)) {
             const auto sent = sendto(socketFd, bytes.data(), bytes.size(), 0,
                                      reinterpret_cast<const sockaddr*>(&endpoint),
                                      sizeof(endpoint));

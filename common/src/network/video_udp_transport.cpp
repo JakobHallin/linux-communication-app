@@ -117,12 +117,7 @@ namespace media {
                                                   buffer.begin() + received);
             const auto identity = videoDatagramIdentity(bytes);
             if (!identity) continue;
-            const auto session = endpoints.find(identity->sessionId);
-            if (session == endpoints.end()) continue;
-            const auto sender = session->second.find(identity->senderId);
-            if (sender == session->second.end() ||
-                sender->second.sin_addr.s_addr != source.sin_addr.s_addr ||
-                sender->second.sin_port != source.sin_port) continue;
+            if (!allowsMediaSource(endpoints, identity->sessionId, identity->senderId, source, false)) continue;
             const auto frame = reassembler.accept(bytes);
             if (frame && senders.contains(frame->sessionId) &&
                 senders.at(frame->sessionId).contains(frame->senderId)) {
@@ -144,8 +139,7 @@ namespace media {
         if (datagrams.empty()) return 0;
 
         std::size_t forwarded = 0;
-        for (const auto& [participantId, endpoint] : endpointSession->second) {
-            if (participantId == frame.senderId) continue;
+        for (const auto& endpoint : mediaRecipients(endpoints, frame.sessionId, frame.senderId)) {
             bool delivered = true;
             for (const auto& datagram : datagrams) {
                 const auto sent = sendto(socketFd, datagram.data(), datagram.size(), 0,

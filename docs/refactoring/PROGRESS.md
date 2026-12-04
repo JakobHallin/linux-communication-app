@@ -38,6 +38,22 @@ recursive disconnect ordering. Keep all project targets in root CMake.
 
 ## Verification policy
 
+A6 lifecycle review: shutdown now drains terminal CQEs after explicit socket
+shutdown, closes any accepted descriptor racing with shutdown, then exits the
+ring before releasing unsubmitted SQEs/metadata. Submission failures stop further
+submissions; no live operation metadata is freed on that path. The drain uses
+the non-timeout wait helper to avoid an internal timeout SQE publishing a failed
+entry on older kernels. New injected accept/receive/send submission-failure and
+idle-shutdown scenarios are registered. These lifetime corrections address the
+A0 audit risks; they do not change the transport backend or worker model.
+Media source matching and recipient selection are now socket-free functions
+over the existing endpoint maps. Borrowed C++20 views preserve map iteration
+order and forwarding lock scope without copying or adding a routing index.
+New policy tests cover source address/port, missing endpoints, room isolation
+and sender exclusion. Packet formats/reassembly/forwarding mechanics are intact.
+The media startup lock now covers initialization as well as getters/workers.
+These tests, including their sanitizer use, remain unexecuted.
+
 A5: source/header paths now group protocol, network, audio, video, screen,
 application and room responsibilities. Shared framing/validation moved to
 common/protocol with the protocol namespace; client reply parsing keeps its

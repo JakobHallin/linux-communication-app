@@ -3,6 +3,8 @@
 
 #include "video/video_frame.h"
 
+#include "network/media_routing.h"
+
 #include <cstdint>
 #include <netinet/in.h>
 #include <optional>
@@ -33,8 +35,7 @@ namespace media {
         int socketFd = -1;
         std::uint16_t boundPort = 0;
         std::unordered_map<std::uint32_t, std::unordered_set<std::uint32_t>> senders;
-        std::unordered_map<std::uint32_t,
-                           std::unordered_map<std::uint32_t, sockaddr_in>> endpoints;
+        ParticipantEndpoints endpoints;
         VideoFrameReassembler reassembler;
     };
 }

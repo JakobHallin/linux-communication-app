@@ -4,13 +4,10 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <deque>
 #include <memory>
 #include <mutex>
 #include <string>
-#include <unordered_set>
 #include <unordered_map>
-#include <thread>
 
 #include "network/unique_fd.h"
 
@@ -45,6 +42,8 @@ namespace server {
         bool handleReceived(Connection& connection, std::size_t size);
         void enqueueMessage(Connection& connection, std::string message);
         void processCompletion(Operation* operation, int result);
+        int submit(Operation& operation);
+        void drainOperations();
         void cleanup();
 
         UniqueFd serverSocket;
@@ -53,6 +52,7 @@ namespace server {
         std::atomic<std::uint16_t> boundPort{0};
         std::uint64_t nextConnectionId = 1;
         std::atomic<bool> running{false};
+        bool submissionFailed = false;
         std::unique_ptr<IoContext> io;
         io_uring* ring = nullptr; // borrowed from io
         std::unordered_map<std::uint64_t, std::shared_ptr<Connection>> connections;
