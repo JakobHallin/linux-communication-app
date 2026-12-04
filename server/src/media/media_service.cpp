@@ -63,14 +63,19 @@ namespace server {
         return video.port();
     }
 
-    void MediaService::revoke(ConnectionId connection) {
-        // Both planes are revoked under one lock before returning to the
-        // application. No callbacks are invoked while this lock is held.
-        std::lock_guard lock(mutex);
-        const auto it = registrations.find(connection);
+    void MediaService::revoke(const RevokeMedia& request) {
+        // Room changes revoke both planes atomically. Disconnect preserves the
+        // original separate audio/video lock scopes. Registration mutations
+        // belong to the control thread, so the iterator survives that gap.
+        std::unique_lock lock(mutex);
+        const auto it = registrations.find(request.connection);
         if (it == registrations.end()) return;
         const auto& registration = it->second;
         if (registration.voice) audio.unregisterSender(registration.room, registration.participant);
+        if (request.reason == RevokeMedia::Reason::Disconnect && registration.voice && registration.video) {
+            lock.unlock();
+            lock.lock();
+        }
         if (registration.video) video.unregisterParticipant(registration.room, registration.participant);
         registrations.erase(it);
     }

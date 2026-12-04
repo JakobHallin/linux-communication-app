@@ -38,7 +38,8 @@ namespace server {
                       enqueueMessage(*connection, std::move(message));
                   }
               },
-              [this](ConnectionId id) { return connections.at(id)->peerAddress; })) {}
+              [this](ConnectionId id) { return connections.at(id)->peerAddress; },
+              [this](ConnectionId id) { finishClose(id); })) {}
 
     TcpServer::~TcpServer() {
         closeServer();
@@ -353,19 +354,31 @@ namespace server {
             connection = it->second;
             if (!connection->closing) {
                 connection->closing = true;
-                shutdown(connection->socket.get(), SHUT_RDWR);
-                connection->socket.reset();
                 disconnected = true;
-            }
-            if (connection->outstandingOperations == 0) {
-                std::cout << "Client disconnected; active connections: "
-                          << connections.size() - 1 << '\n';
-                connections.erase(it);
             }
         }
         // Synchronous delivery can recursively disconnect other recipients.
         // Never hold the transport registry lock while entering application code.
         if (disconnected) runtime->application.disconnected(id);
+        finishClose(id);
+    }
+
+    void TcpServer::finishClose(std::uint64_t id) {
+        std::lock_guard lock(connectionsMutex);
+        const auto it = connections.find(id);
+        if (it == connections.end()) return;
+        auto& connection = *it->second;
+        if (connection.socket.get() >= 0) {
+            shutdown(connection.socket.get(), SHUT_RDWR);
+            connection.socket.reset();
+        }
+        // Media revocation precedes this observable count/EOF barrier. The
+        // application emits CloseTransport before notifying remaining watchers.
+        if (connection.outstandingOperations == 0) {
+            std::cout << "Client disconnected; active connections: "
+                      << connections.size() - 1 << '\n';
+            connections.erase(it);
+        }
     }
 
     void TcpServer::closeServer() {

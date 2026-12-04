@@ -107,10 +107,8 @@ struct ClientApplication::Impl {
                 return false;
             }
             session.currentRoom = *initialRoom;
-        } else {
-            write("Connected to general.\n");
         }
-        write("Type messages; use /quit to disconnect.\n", "Rooms: /rooms, /create NAME, /join ID, /leave, /who, /watch, /unwatch.\n");
+        events.readyForMedia(!initialRoom);
 #ifdef ENABLE_LIVE_AUDIO_CLIENT
         if (voiceEnabled) {
             voice = std::make_unique<client::VoiceClient>(
@@ -298,14 +296,24 @@ struct ClientApplication::Impl {
         }
     }
 
-    bool execute(const ClientAction& action) {
-        std::unique_lock commandLock(mediaMutex);
+    bool waitForTransition(std::unique_lock<std::mutex>& commandLock) {
         if (!transitionDone.wait_for(commandLock, std::chrono::seconds(10),
                                      [&] { return !session.transitionPending; })) {
             commandLock.unlock();
             fail("Room transition timed out.\n");
             return false;
         }
+        return true;
+    }
+
+    bool waitForTransition() {
+        std::unique_lock commandLock(mediaMutex);
+        return waitForTransition(commandLock);
+    }
+
+    bool execute(const ClientAction& action) {
+        std::unique_lock commandLock(mediaMutex);
+        if (!waitForTransition(commandLock)) return false;
         using Type = ClientAction::Type;
         bool sent = false;
         switch (action.type) {
@@ -357,6 +365,7 @@ ClientApplication::ClientApplication(ClientConfiguration configuration, ClientEv
     : impl(std::make_unique<Impl>(std::move(configuration), std::move(events))) {}
 ClientApplication::~ClientApplication() { impl->stop(); }
 bool ClientApplication::start() { return impl->start(); }
+bool ClientApplication::waitForTransition() { return impl->waitForTransition(); }
 bool ClientApplication::execute(const ClientAction& action) { return impl->execute(action); }
 void ClientApplication::stop() { impl->stop(); }
 }

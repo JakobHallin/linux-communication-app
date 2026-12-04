@@ -39,10 +39,11 @@ int main() {
     TEST_CHECK(effects.size() == 1 && received(300, "FROM Alice hello\n"));
     TEST_CHECK(app.frame(200, "VOICE_PORT 4000"));
     TEST_CHECK(received(200, "VOICE_READY 2 2 12345\n"));
-    const auto& registration = *std::find_if(effects.begin(), effects.end(), [](const auto& e) {
+    const auto registration = std::find_if(effects.begin(), effects.end(), [](const auto& e) {
         return std::holds_alternative<server::RegisterMedia>(e);
     });
-    TEST_CHECK(std::get<server::RegisterMedia>(registration).room == 2);
+    TEST_CHECK(registration != effects.end());
+    TEST_CHECK(std::get<server::RegisterMedia>(*registration).room == 2);
     effects.clear();
     TEST_CHECK(app.frame(200, "ROOM_JOIN 999"));
     TEST_CHECK(effects.size() == 1 && received(200, "ROOM_ERROR NOT_FOUND\n"));
@@ -65,6 +66,8 @@ int main() {
     // Queue overflow can re-enter disconnect in the middle of delivery.
     disconnectOnDelivery = true;
     TEST_CHECK(app.frame(200, "ROOM_PARTICIPANTS"));
+    TEST_CHECK(std::get<server::RevokeMedia>(effects.at(1)).reason == server::RevokeMedia::Reason::Disconnect);
+    TEST_CHECK(std::get<server::CloseTransport>(effects.at(2)).connection == 200);
     TEST_CHECK(!app.frame(200, "MSG disconnected"));
     TEST_CHECK(received(100, "ROOM_EVENT 1 LEFT 2 Bob\n"));
     app.connected(400);

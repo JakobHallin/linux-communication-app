@@ -146,7 +146,8 @@ namespace server {
         const auto session = found->second;
         const auto previous = rooms.roomOf(session->participant);
         rooms.leave(session->participant);
-        effects(RevokeMedia{connection});
+        effects(RevokeMedia{connection, RevokeMedia::Reason::Disconnect});
+        effects(CloseTransport{connection});
         sessions.erase(connection);
         if (previous) notifyRoom(*previous, *session, "LEFT");
     }

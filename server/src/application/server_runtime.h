@@ -12,7 +12,8 @@ namespace server {
     struct ServerRuntime {
         using Delivery = std::function<void(ConnectionId, std::string)>;
         using ResolvePeer = std::function<sockaddr_in(ConnectionId)>;
-        ServerRuntime(Delivery deliver, ResolvePeer resolve);
+        using Close = std::function<void(ConnectionId)>;
+        ServerRuntime(Delivery deliver, ResolvePeer resolve, Close close);
         MediaService media;
         ServerApplication application;
     };

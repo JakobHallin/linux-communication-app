@@ -19,7 +19,7 @@ namespace server {
         std::uint16_t audioPort() const;
         std::uint16_t videoPort() const;
         std::uint16_t registerMedia(const RegisterMedia& request, sockaddr_in endpoint);
-        void revoke(ConnectionId connection);
+        void revoke(const RevokeMedia& request);
     private:
         void run();
         struct Registration {

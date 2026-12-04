@@ -39,6 +39,7 @@ namespace server {
         int queueReceive(Connection& connection);
         int queueSend(Connection& connection);
         void closeConnection(std::uint64_t socket);
+        void finishClose(std::uint64_t connection);
         bool handleReceived(Connection& connection, std::size_t size);
         void enqueueMessage(Connection& connection, std::string message);
         void processCompletion(Operation* operation, int result);

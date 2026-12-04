@@ -10,10 +10,12 @@
 namespace client {
     // Output sinks can be supplied by a terminal or another presentation layer.
     // Called synchronously on the command or receiver thread; sinks must outlive
-    // the application and must not call lifecycle methods from the receiver.
+    // the application and must not re-enter it. start/execute/stop belong to one
+    // command thread; the application owns its single control receiver.
     struct ClientEvents {
         std::function<void(const std::string&)> output;
         std::function<void(const std::string&)> error;
+        std::function<void(bool generalRoom)> readyForMedia = [](bool) {};
     };
 
     class ClientApplication {
@@ -23,6 +25,9 @@ namespace client {
         ClientApplication(const ClientApplication&) = delete;
         ClientApplication& operator=(const ClientApplication&) = delete;
         bool start();
+        // The terminal waits before parsing even invalid input, preserving the
+        // original transition/error ordering. execute also enforces this gate.
+        bool waitForTransition();
         bool execute(const ClientAction& action);
         void stop();
     private:

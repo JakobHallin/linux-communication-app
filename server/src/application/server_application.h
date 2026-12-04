@@ -13,7 +13,12 @@
 namespace server {
     using ConnectionId = std::uint64_t;
     struct Deliver { ConnectionId connection; std::string message; };
-    struct RevokeMedia { ConnectionId connection; };
+    struct RevokeMedia {
+        enum class Reason { RoomChange, Disconnect };
+        ConnectionId connection;
+        Reason reason = Reason::RoomChange;
+    };
+    struct CloseTransport { ConnectionId connection; };
     struct RegisterMedia {
         enum class Kind { Voice, Video };
         ConnectionId connection;
@@ -22,7 +27,7 @@ namespace server {
         std::uint32_t participant;
         std::uint16_t port;
     };
-    using ApplicationAction = std::variant<Deliver, RevokeMedia, RegisterMedia>;
+    using ApplicationAction = std::variant<Deliver, RevokeMedia, CloseTransport, RegisterMedia>;
 
     // Control-thread only. Effects execute synchronously, without application
     // locks. Delivery may re-enter disconnected() on queue overflow. The result
@@ -37,8 +42,8 @@ namespace server {
         void clear();
     private:
         struct Session {
-            ConnectionId connection;
-            std::uint32_t participant;
+            const ConnectionId connection;
+            const std::uint32_t participant;
             std::string name;
             bool identified = false;
             bool watchingRoom = false;

@@ -14,7 +14,7 @@ namespace {
 extern "C" int __real_io_uring_submit(io_uring*);
 extern "C" int __wrap_io_uring_submit(io_uring* ring) {
     const auto& sq = ring->sq;
-    const auto& entry = sq.sqes[(sq.sqe_tail - 1) & sq.ring_mask];
+    const auto& entry = sq.sqes[(sq.sqe_tail - 1) & *sq.kring_mask];
     if (entry.opcode == failOpcode.load() && !failed.exchange(true)) return -EIO;
     return __real_io_uring_submit(ring);
 }
