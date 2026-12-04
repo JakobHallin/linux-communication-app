@@ -2,7 +2,7 @@
 
 #include <limits>
 
-namespace http {
+namespace server {
     bool RoomManager::join(std::uint32_t participantId, std::uint32_t roomId) {
         if (participantId == 0 || !rooms.contains(roomId)) return false;
         memberships.insert_or_assign(participantId, roomId);

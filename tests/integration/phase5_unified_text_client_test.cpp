@@ -1,4 +1,4 @@
-#include "http_tcpServer.h"
+#include "tcp_server.h"
 #include "text_client.h"
 
 #include "../support/check.h"
@@ -7,7 +7,7 @@
 #include <thread>
 
 int main() {
-    http::TcpServer server(0);
+    server::TcpServer server(0);
     std::thread serverThread([&server] { server.start(); });
     for (int attempt = 0; attempt < 100 && server.port() == 0; ++attempt) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));

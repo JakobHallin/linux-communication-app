@@ -1,6 +1,6 @@
 #pragma once
 
-#include "http_tcpServer.h"
+#include "tcp_server.h"
 
 #include <arpa/inet.h>
 #include <atomic>
@@ -63,7 +63,7 @@ namespace test {
             thread_.join();
         }
 
-        http::TcpServer server{0};
+        server::TcpServer server{0};
 
     private:
         std::atomic<bool> finished_{false};

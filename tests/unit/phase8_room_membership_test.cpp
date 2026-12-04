@@ -6,7 +6,7 @@
 #include <vector>
 
 int main() {
-    http::RoomManager rooms;
+    server::RoomManager rooms;
     const auto general = rooms.find("general");
     const auto gaming = rooms.create("gaming");
     TEST_CHECK(general.has_value());
@@ -74,7 +74,7 @@ int main() {
     snapshot.clear();
     TEST_CHECK(rooms.participants(general->id) ==
                (std::vector<std::uint32_t>{10, 20, 30}));
-    http::RoomManager other;
+    server::RoomManager other;
     TEST_CHECK(other.participants(1).empty());
     TEST_CHECK(!other.roomOf(10).has_value());
     std::cout << "Phase 8 membership, switching, and cleanup passed\n";

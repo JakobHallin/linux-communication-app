@@ -4,7 +4,7 @@
 #include <charconv>
 #include <stdexcept>
 
-namespace http {
+namespace server {
     bool isValidDisplayName(std::string_view name) {
         if (name.empty() || name.size() > 32) {
             return false;
@@ -77,4 +77,4 @@ namespace http {
         }
         return frames;
     }
-} // namespace http
+} // namespace server

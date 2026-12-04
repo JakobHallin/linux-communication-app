@@ -1,9 +1,9 @@
 #include <iostream>
-#include "http_tcpServer.h"
+#include "tcp_server.h"
 
 int main() {
     std::cout << "starting program" << std::endl;
-    http::TcpServer server(8080, true);
+    server::TcpServer server(8080, true);
     int result = server.start();
 
     if (result != 0) {

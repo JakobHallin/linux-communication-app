@@ -5,7 +5,7 @@
 #include <string>
 
 int main() {
-    http::RoomManager rooms;
+    server::RoomManager rooms;
     const auto general = rooms.find("general");
     TEST_CHECK(general.has_value());
     TEST_CHECK(general->id == 1);
@@ -46,7 +46,7 @@ int main() {
         TEST_CHECK(listed[i - 1].id < listed[i].id);
 
     // Independent server registries start with the same default room.
-    http::RoomManager fresh;
+    server::RoomManager fresh;
     TEST_CHECK(fresh.list().size() == 1);
     TEST_CHECK(fresh.find("general")->id == 1);
     std::cout << "Phase 8 room creation and stable IDs passed\n";

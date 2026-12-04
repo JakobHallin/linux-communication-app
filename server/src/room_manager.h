@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-namespace http {
+namespace server {
     struct Room {
         std::uint32_t id;
         std::string name;

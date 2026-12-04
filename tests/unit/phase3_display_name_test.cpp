@@ -3,14 +3,14 @@
 #include <iostream>
 
 int main() {
-    if (!http::isValidDisplayName("Alice_01")) {
+    if (!server::isValidDisplayName("Alice_01")) {
         std::cerr << "A valid display name was rejected\n";
         return 1;
     }
 
-    if (http::isValidDisplayName("") ||
-        http::isValidDisplayName("name with spaces") ||
-        http::isValidDisplayName("name!")) {
+    if (server::isValidDisplayName("") ||
+        server::isValidDisplayName("name with spaces") ||
+        server::isValidDisplayName("name!")) {
         std::cerr << "An invalid display name was accepted\n";
         return 1;
     }

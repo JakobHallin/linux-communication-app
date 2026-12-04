@@ -71,7 +71,7 @@ target_link_libraries(screen_frame_encoder PUBLIC JPEG::JPEG)
 
 add_executable(communication_server
     server/src/main.cpp
-    server/src/http_tcpServer.cpp
+    server/src/tcp_server.cpp
     server/src/chat_protocol.cpp
     common/src/video_udp_transport.cpp
     common/src/video_frame.cpp
@@ -232,7 +232,7 @@ if(BUILD_TESTING)
         PROPERTIES LABELS "phase8;integration")
     add_executable(phase8_room_events_test
         tests/integration/phase8_room_events_test.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp)
@@ -245,7 +245,7 @@ if(BUILD_TESTING)
     add_executable(phase8_five_client_test
         tests/integration/phase8_five_client_test.cpp
         client/src/text_client.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -269,7 +269,7 @@ if(BUILD_TESTING)
     endif()
     add_executable(phase8_room_startup_test
         tests/integration/phase8_room_startup_test.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -289,7 +289,7 @@ if(BUILD_TESTING)
     add_executable(phase8_room_media_test
         tests/integration/phase8_room_media_test.cpp
         client/src/text_client.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -308,7 +308,7 @@ if(BUILD_TESTING)
     add_executable(phase8_room_client_test
         tests/integration/phase8_room_client_test.cpp
         client/src/text_client.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -330,7 +330,7 @@ if(BUILD_TESTING)
 
     add_executable(phase8_room_commands_test
         tests/integration/phase8_room_commands_test.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -367,7 +367,7 @@ if(BUILD_TESTING)
 
     add_executable(phase1_connection_test
         tests/integration/phase1_connection_test.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -387,7 +387,7 @@ if(BUILD_TESTING)
 
     add_executable(phase2_io_uring_test
         tests/integration/phase2_io_uring_test.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -500,7 +500,7 @@ if(BUILD_TESTING)
     add_executable(phase5_voice_registration_integration_test
         tests/integration/phase5_voice_registration_integration_test.cpp
         client/src/text_client.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -524,7 +524,7 @@ if(BUILD_TESTING)
     add_executable(phase5_unified_text_client_test
         tests/integration/phase5_unified_text_client_test.cpp
         client/src/text_client.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -625,7 +625,7 @@ if(BUILD_TESTING)
     add_executable(phase6_video_registration_integration_test
         tests/integration/phase6_video_registration_integration_test.cpp
         client/src/text_client.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -650,7 +650,7 @@ if(BUILD_TESTING)
     add_executable(phase7_screen_share_integration_test
         tests/integration/phase7_screen_share_integration_test.cpp
         client/src/text_client.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -775,7 +775,7 @@ if(BUILD_TESTING)
 
     add_executable(phase3_handshake_test
         tests/integration/phase3_handshake_test.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -795,7 +795,7 @@ if(BUILD_TESTING)
 
     add_executable(phase3_message_relay_test
         tests/integration/phase3_message_relay_test.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -815,7 +815,7 @@ if(BUILD_TESTING)
 
     add_executable(phase3_order_disconnect_test
         tests/integration/phase3_order_disconnect_test.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -835,7 +835,7 @@ if(BUILD_TESTING)
 
     add_executable(phase3_invalid_input_test
         tests/integration/phase3_invalid_input_test.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -855,7 +855,7 @@ if(BUILD_TESTING)
 
     add_executable(phase3_slow_client_test
         tests/integration/phase3_slow_client_test.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp
@@ -875,7 +875,7 @@ if(BUILD_TESTING)
 
     add_executable(phase4_multi_client_test
         tests/integration/phase4_multi_client_test.cpp
-        server/src/http_tcpServer.cpp
+        server/src/tcp_server.cpp
         server/src/chat_protocol.cpp
         common/src/video_udp_transport.cpp
         common/src/video_frame.cpp

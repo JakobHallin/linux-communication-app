@@ -1,4 +1,4 @@
-#include <http_tcpServer.h>
+#include <tcp_server.h>
 #include <chat_protocol.h>
 
 #include <liburing.h>
@@ -15,7 +15,7 @@
 #include <thread>
 #include <unistd.h>
 
-namespace http {
+namespace server {
     namespace {
         constexpr std::size_t maximumOutgoingBytes = 64 * 1024;
     }
@@ -664,4 +664,4 @@ namespace http {
         std::lock_guard lock(connectionsMutex);
         return connections.size();
     }
-} // namespace http
+} // namespace server

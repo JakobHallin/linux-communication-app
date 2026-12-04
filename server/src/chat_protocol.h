@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-namespace http {
+namespace server {
     bool isValidDisplayName(std::string_view name);
     std::optional<std::uint16_t> parseVoicePort(std::string_view frame);
     std::optional<std::uint16_t> parseVideoPort(std::string_view frame);
@@ -21,6 +21,6 @@ namespace http {
         std::size_t maximumFrameSize;
         std::string pending;
     };
-} // namespace http
+} // namespace server
 
 #endif // INCLUDE_CHAT_PROTOCOL_H

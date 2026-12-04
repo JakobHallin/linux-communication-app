@@ -1,5 +1,5 @@
-#ifndef INCLUDE_HTTP_TCP_SERVER_H
-#define INCLUDE_HTTP_TCP_SERVER_H
+#ifndef INCLUDE_TCP_SERVER_H
+#define INCLUDE_TCP_SERVER_H
 
 #include <atomic>
 #include <cstddef>
@@ -19,7 +19,7 @@
 
 struct io_uring;
 
-namespace http {
+namespace server {
     class TcpServer {
     public:
         explicit TcpServer(std::uint16_t port = 8080,
@@ -70,6 +70,6 @@ namespace http {
         std::thread audioThread;
         mutable std::mutex audioMutex;
     };
-} // namespace http
+} // namespace server
 
-#endif // INCLUDE_HTTP_TCP_SERVER_H
+#endif // INCLUDE_TCP_SERVER_H

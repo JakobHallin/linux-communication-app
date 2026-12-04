@@ -8,14 +8,14 @@ int main() {
     // TCP may split even the command prefix at any byte boundary.
     const std::string handshake = "NAME Alice\n";
     for (std::size_t split = 1; split < handshake.size(); ++split) {
-        http::ChatFrameParser handshakeParser;
+        server::ChatFrameParser handshakeParser;
         TEST_CHECK(handshakeParser.push(handshake.substr(0, split)).empty());
         const auto completed = handshakeParser.push(handshake.substr(split));
         TEST_CHECK(completed.size() == 1);
         TEST_CHECK(completed.front() == "NAME Alice");
     }
 
-    http::ChatFrameParser parser;
+    server::ChatFrameParser parser;
 
     if (!parser.push("MSG hello").empty()) {
         std::cerr << "A partial frame must not be emitted\n";
