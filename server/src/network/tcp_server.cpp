@@ -24,7 +24,7 @@ namespace server {
         enum class Type { Accept, Receive, Send };
 
         Type type;
-        std::shared_ptr<Connection> connection;
+        std::shared_ptr<Connection> connection{};
         bool submitted = false;
     };
 
