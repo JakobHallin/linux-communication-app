@@ -140,6 +140,18 @@ have a 30-second process timeout as a final guard against blocking calls.
 
 ## Checks and shared setup
 
+Architecture refactoring adds the `architecture` CTest label. Socket-free
+[application tests](unit/server_application_test.cpp) check room/chat decisions,
+media lifecycle effects and recursive disconnect ordering. The
+[CLI tests](unit/client_cli_test.cpp) cover argument and command rules, and
+[media policy tests](unit/media_routing_test.cpp) cover endpoint identity and
+recipient selection without opening sockets. The
+[I/O lifetime scenarios](integration/server_io_lifetime_test.cpp) exercise idle
+shutdown and injected accept/receive/send submission failures against the real
+server. Run these with the full existing regression suite; source review or a
+passing subset does not establish lifecycle equivalence. Verification status for
+the refactor is recorded in the [progress log](../docs/refactoring/PROGRESS.md).
+
 Use [TEST_CHECK](support/check.h) for checks that report the source location
 and failed expression. It evaluates the expression once in every build type,
 including Release. Do not use standard `assert()` for test checks or setup:

@@ -38,6 +38,56 @@ recursive disconnect ordering. Keep all project targets in root CMake.
 
 ## Verification policy
 
+A6 client review: terminal input now waits at the application transition gate
+before validation, preserving timeout/error ordering for invalid commands too.
+The terminal owns connection/instruction banners through a ready event. Session
+identity is immutable after creation. Presentation sinks are synchronous,
+non-reentrant and called without the lifecycle lock held.
+
+A6 disconnect review: an explicit CloseTransport effect follows revocation and
+precedes watcher notification. This preserves TCP EOF and active-count changes
+as observable barriers after media revocation, without holding transport locks
+across callbacks. Disconnect retains the original separate audio/video lock
+scopes; room changes retain combined revocation. A domain assertion covers the
+revoke/close ordering during a re-entrant recipient disconnect.
+
+Static review results: all 58 original executable definitions and all five build
+options remain (62 executable definitions with the four new test executables).
+No missing CMake source paths, missing quoted project includes, include cycles,
+common-to-executable includes or application-to-I/O includes were found in the
+static source scan. Whitespace checks and editor problem queries passed. This
+does not substitute for compiler or runtime verification.
+
+## Remaining acceptance
+
+Final build-tool retry after source review again returned result -1 with
+undefined stdout/stderr. No compiler/test pass can be established. The final
+static scan checked 207 quoted project includes with no missing paths, cycles
+or upward/domain-I/O include violations; root source paths and original target,
+option and test-registration inventories were also compared.
+
+- A0.2: fresh default/optional configuration, target/CTest discovery and baseline
+  execution remain unexecuted due unavailable agent build/test integration.
+- A6.2: final clean compilation, default regression, optional audio/screen builds,
+  ASan/UBSan and relevant thread checks remain unexecuted for the same reason.
+- Live ALSA/V4L2/Wayland, Docker and LAN acceptance have not run.
+- A6.1/A6.3: source boundary review and architecture handover are recorded in
+  [ARCHITECTURE.md](./ARCHITECTURE.md); runtime acceptance remains open. Do not mark
+  the entire plan accepted or claim behavioral equivalence from these static
+  results alone.
+
+Known lifecycle corrections are explicit: logical connection keys avoid descriptor
+reuse collisions; failed submissions retain SQE metadata and stop further
+submissions; shutdown drains submitted requests before freeing buffers and
+closes accept results racing with shutdown. The submission failure path now
+stops the server rather than continuing with a potentially queued failed SQE.
+These are within the plan's pending-operation lifecycle work, not new features.
+
+Other observed existing behavior is left for separate work: the getpeername
+failure branch does not re-arm accept; the client receiver treats EOF like a
+timeout until terminal input exits; server sends retain their existing signal
+flags. No unrelated fixes are bundled for those paths.
+
 A6 lifecycle review: shutdown now drains terminal CQEs after explicit socket
 shutdown, closes any accepted descriptor racing with shutdown, then exits the
 ring before releasing unsubmitted SQEs/metadata. Submission failures stop further
