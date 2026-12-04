@@ -88,6 +88,10 @@ add_executable(communication_server
 )
 add_executable(communication_client
     client/src/main.cpp
+    client/src/application/client_application.cpp
+    client/src/ui/cli/arguments.cpp
+    client/src/ui/cli/commands.cpp
+    client/src/ui/cli/terminal_ui.cpp
     client/src/text_client.cpp
     client/src/video_client.cpp
     client/src/video_capture_device.cpp
@@ -190,6 +194,12 @@ target_link_libraries(communication_server PRIVATE
 )
 
 if(BUILD_TESTING)
+    add_executable(client_cli_test tests/unit/client_cli_test.cpp
+        client/src/ui/cli/arguments.cpp client/src/ui/cli/commands.cpp)
+    target_include_directories(client_cli_test PRIVATE client/include)
+    add_test(NAME client_cli_test COMMAND client_cli_test)
+    set_tests_properties(client_cli_test PROPERTIES LABELS "architecture;unit")
+
     add_executable(server_application_test tests/unit/server_application_test.cpp)
     target_link_libraries(server_application_test PRIVATE server_application)
     add_test(NAME server_application_test COMMAND server_application_test)

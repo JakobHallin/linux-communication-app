@@ -38,6 +38,19 @@ recursive disconnect ordering. Keep all project targets in root CMake.
 
 ## Verification policy
 
+A4: main constructs configuration, UI and ClientApplication and controls their
+lifetime. Typed CLI actions and output sinks separate terminal input from client
+operations. Application owns TextClient/media components and the single receiver;
+confirmed room changes only on acknowledgement, pending transitions serialize
+commands using the original mutex/CV and deadlines. Startup registration and
+TextClient deferred-frame behavior remain unchanged. Output callbacks run after
+releasing the lifecycle mutex; receiver output is collected locally during the
+transition and then delivered in its original order, without an async queue.
+Media identity stays in existing media components rather than a second mutable
+copy. Focused CLI tests exercise defaults, flags, validation and command parsing;
+existing startup/stream/registration/media-switch integrations remain registered.
+Compilation and test execution are still unverified.
+
 A2/A3: application owns sessions and RoomManager; transport retains only peer,
 framing, queue and pending-I/O state. Typed synchronous actions connect domain
 decisions to delivery and media registration/revocation in ServerRuntime. The
