@@ -3,7 +3,9 @@
 Implementation and static review: 2026-12-04. **Runtime acceptance is open:**
 fresh builds, automated tests, optional configurations and sanitizer runs could
 not execute through the available agent integration. See [progress and exact
-limitations](./PROGRESS.md). Existing logs are not verification of this revision.
+limitations](./PROGRESS.md). A subsequently inspected local default-suite log
+records 78/78 passes on 2026-12-04 at 18:29 CET, including the seven new cases.
+That historical record does not establish a fresh agent-run or clean build.
 
 ## Components and dependencies
 
@@ -161,8 +163,9 @@ semantics into one parser. Diagnostic source remains outside the application.
 Seven new test cases cover application routing/lifecycle, CLI parsing, media
 policy, and idle/accept/receive/send I/O teardown. The existing suite retains
 partial frames/sends, slow peers, churn, rooms, registration, media isolation,
-reconnect and optional media scenarios. None of these runs is claimed as passed
-for this revision. Final acceptance requires the fresh baseline and final suite,
+reconnect and optional media scenarios. The local default-suite record reports
+all 78 tests passed; the agent has not executed a fresh verification run. Final
+acceptance requires the fresh baseline and final suite,
 optional audio/screen builds, relevant sanitizers, and separate hardware checks.
 
 Event-driven UDP, fragment relay optimization, sustained-load tuning, new

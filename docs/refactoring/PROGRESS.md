@@ -1,5 +1,20 @@
 # Architecture refactoring
 
+## Current status
+
+The initializer warning is fixed in commit `6407787`. Inspection of the local
+`build/Testing/Temporary/LastTest.log` from 2026-12-04 18:29 CET found 78 test
+records, all passed, including idle/accept/receive/send I/O lifetime scenarios,
+application, CLI and media-routing tests. The build cache has testing enabled
+and all optional feature flags disabled. The failure-list file in that directory
+is dated 2026-11-09 and does not describe this run.
+
+This is an observed historical local run, not a fresh run executed by the agent
+or proof of a clean build. Agent CMake integration still fails without compiler
+output. Fresh baseline/final builds, optional feature configurations, sanitizers
+and hardware acceptance remain open. No application source changes were needed
+during this follow-up review.
+
 ## Authorization and baseline
 
 The user authorized the full architecture plan and incremental commits on
@@ -59,6 +74,17 @@ static source scan. Whitespace checks and editor problem queries passed. This
 does not substitute for compiler or runtime verification.
 
 ## Remaining acceptance
+
+Follow-up verification: the explicit empty Operation connection initializer is
+already present in commit `6407787`. Another CMake Tools build attempt returned
+-1 with undefined output and no diagnostics, so no additional compiler/test
+result is claimed. Dependency inspection found liburing 2.5, Opus 1.4, JPEG
+2.1.5, ALSA 1.2.11, libportal 0.7.1 and PipeWire 1.0.5 on kernel
+6.8.0-151-generic. Optional audio/screen build prerequisites are available, but
+those configurations have not been built by the agent. `/dev/snd`, `/dev/video0`
+and `/dev/dri` are absent in the agent environment; display variables alone do
+not establish access to a working capture session. A locally generated I/O
+lifetime test executable exists in `build/`; its presence is not a test result.
 
 Final build-tool retry after source review again returned result -1 with
 undefined stdout/stderr. No compiler/test pass can be established. The final
