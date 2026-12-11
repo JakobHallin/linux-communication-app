@@ -1,13 +1,11 @@
-# Architecture handover
+# Current architecture
 
-Implementation, static review and handover: 2026-12-04. **Accepted for the user's
-current setup:** the user confirmed passing tests and accepted completion
-without additional verification. Fresh builds, optional configurations and
-sanitizer runs could not execute through the available agent integration and
-remain deferred, not passed. See [progress and exact limitations](./PROGRESS.md).
-A subsequently inspected local default-suite log
-records 78/78 passes on 2026-12-04 at 18:29 CET, including the seven new cases.
-That historical record does not establish a fresh agent-run or clean build.
+Use this document as the architecture reference for ongoing development alongside the
+[project roadmap](PLAN.md) and [test suite guide](../tests/README.md).
+
+The application uses C++20, Linux io_uring for server TCP control traffic, UDP
+for media, and a terminal client. Rooms are in memory. Voice and Wayland screen
+capture are optional build features; webcam sending uses the default build.
 
 ## Components and dependencies
 
@@ -39,8 +37,17 @@ configuration, actions and output events, with implementation hidden behind an
 owned implementation object. Optional media dependencies attach to this target,
 not to UI headers. Common has no includes from either executable.
 
+Client presentation separation is partial. TerminalUi owns argument/input parsing,
+instruction banners and stream output, but ClientApplication still creates
+human-readable status/error strings and emits raw server lines through string
+callbacks. Its public interface has no structured session-state view. Another
+presentation layer can supply sinks without owning sockets or devices, but a
+richer UI would need structured events/state or would have to interpret these
+strings. Moving that formatting into UI code is remaining architectural work,
+not a completed part of the original terminal-output goal.
+
 All target definitions, options and test registration remain in the root
-[CMakeLists.txt](../../CMakeLists.txt). Existing executable names and defaults are
+[CMakeLists.txt](../CMakeLists.txt). Existing executable names and defaults are
 retained, including the live audio loopback and manual capture/viewer tools.
 
 ## Source map
@@ -153,6 +160,23 @@ Runtime verification of the new error/shutdown cases is still required.
    notifies remaining room watchers. EOF/count changes remain revocation barriers.
    Pending I/O retains the closed connection until terminal completion.
 
+## Development boundaries
+
+Maintain these boundaries when adding or changing behavior:
+
+- Keep TCP framing, queues, backpressure and pending I/O in transport; put
+  session, chat and room policy in the server application.
+- Keep RoomManager as the authoritative membership owner and Room a simple
+  struct. Do not add a second independently mutable membership index.
+- Keep media registration coordination and worker ownership in MediaService;
+  preserve revocation-before-acknowledgement ordering across room changes.
+- Keep client network/media lifecycle in ClientApplication and input handling
+  in the CLI. Respect the current string-event presentation limitation above.
+- Keep common independent of client/server implementation. Keep project target
+  definitions, options and test registration in the root CMake file.
+- Preserve documented protocols, defaults and lifecycle rules unless a behavior
+  change is intentional and covered by appropriate tests.
+
 ## Deliberate choices and remaining work
 
 The existing TcpServer interface is retained as a composed facade for both main
@@ -162,15 +186,29 @@ stay inside ServerApplication, and chat/room functions stay together while small
 and cohesive. Shared protocol parsing does not force client/server receive
 semantics into one parser. Diagnostic source remains outside the application.
 
-Seven new test cases cover application routing/lifecycle, CLI parsing, media
+Seven architecture test cases cover application routing/lifecycle, CLI parsing, media
 policy, and idle/accept/receive/send I/O teardown. The existing suite retains
 partial frames/sends, slow peers, churn, rooms, registration, media isolation,
 reconnect and optional media scenarios. The local default-suite record reports
-all 78 tests passed; the agent has not executed a fresh verification run. The
-user accepted that result for the current setup. Fresh baseline/final builds,
+all 78 tests passed in the recorded suite; a fresh verification run has not been
+executed. Fresh clean builds,
 optional audio/screen builds, sanitizers and separate hardware checks remain
-unverified follow-up work rather than blockers to this accepted handover.
+unverified.
 
-Event-driven UDP, fragment relay optimization, sustained-load tuning, new
-features and optional CMake modularization remain future projects. Observed
-existing error-path debt is listed separately in the progress log.
+The recorded suite used the default configuration with optional feature flags
+disabled. Earlier build/test integration attempts produced no compiler output,
+so they do not establish a project failure. See the test suite guide for the
+supported editor-independent workflow.
+
+Known error-path limitations remain:
+
+- On accepted-socket `getpeername()` failure, TCP closes the socket and returns
+  before rearming acceptance, which can stop new client acceptance.
+- The client receive API does not distinguish EOF from a timeout for its
+  receiver loop; terminal input must still exit to finish client shutdown.
+- Server sends retain the existing signal flags; signal behavior on peer
+  disconnect remains a separate review item.
+
+Further client presentation separation, event-driven UDP, fragment relay
+optimization, sustained-load tuning, new features and optional CMake
+modularization remain future work.

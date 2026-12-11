@@ -277,6 +277,7 @@ instructions do not establish a voice/video deployment.
 
 ## Documentation
 
+- [Current architecture](docs/ARCHITECTURE.md) — implemented components, ownership, lifecycle and remaining limitations
 - [Project roadmap](docs/PLAN.md) — development stages, scope, and future work
 - [Test suite guide](tests/README.md) — automated tests, shared helpers, and result reporting
 - [Testing and acceptance plan](docs/TEST_PLAN.md) — behavior coverage and manual device/LAN checks

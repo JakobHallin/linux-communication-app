@@ -4,10 +4,13 @@
 
 ## Goal and scope
 
-Build up from a simple local TCP server: first connect one client, then two;
-next use `io_uring` for server network I/O, then add chat. Continue toward the
-planned multi-client LAN application with voice, video, screen sharing, and
-multiple rooms.
+Maintain the implemented Linux communication application with TCP text/control,
+UDP media and multiple rooms. Use the [current architecture](ARCHITECTURE.md)
+for module ownership, dependencies and lifecycle rules.
+
+The phases below record how the application grew from basic TCP connections to
+voice, video, screen sharing and rooms. Their remaining acceptance work and
+optional future features are distinct from the current source organization.
 
 ## Initial choices
 
@@ -21,11 +24,11 @@ multiple rooms.
 
 ## First phases
 
-See [Phase 1](phases/PHASE_01.md) and [Phase 2](phases/PHASE_02.md). First
-prove one-client and then two-client connectivity, then replace the server's
-blocking I/O with `io_uring`. Only after that, add text chat in Phase 3.
-Apply Red → Green → Refactor to each behavior, using real sockets for
-connection and delivery acceptance tests.
+The completed [Phase 1](phases/PHASE_01.md) and [Phase 2](phases/PHASE_02.md)
+established connectivity and then io_uring; Phase 3 added text chat. These are
+historical milestones, not instructions to repeat the implementation. Continue
+using Red → Green → Refactor for new behavior and real sockets for connection
+and delivery acceptance tests.
 
 ## Roadmap
 
